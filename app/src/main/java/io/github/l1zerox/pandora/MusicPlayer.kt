@@ -64,8 +64,8 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
         if(artwork != null) key(artwork) { MusicArtworkBackdrop(artwork) }
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val wide=maxWidth > maxHeight
-            val artSize=if(wide) minOf((maxHeight-104.dp).coerceAtLeast(128.dp),maxWidth*.42f)
-                else minOf((maxWidth-48.dp).coerceAtLeast(160.dp),(maxHeight-310.dp).coerceAtLeast(180.dp),480.dp)
+            val artSize=if(wide) minOf((maxHeight-144.dp).coerceAtLeast(96.dp),maxWidth*.42f)
+                else minOf((maxWidth-48.dp).coerceAtLeast(160.dp),(maxHeight-350.dp).coerceAtLeast(180.dp),480.dp)
             Column(Modifier.fillMaxWidth().then(if(wide) Modifier.fillMaxHeight() else Modifier.verticalScroll(rememberScrollState()).heightIn(min=maxHeight))
                 .padding(horizontal=24.dp,vertical=8.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.SpaceBetween) {
@@ -90,13 +90,20 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
                 }
                 if(wide) Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(24.dp)) {
-                    MusicArtwork(artwork,palette,Modifier.size(artSize))
+                    Column(Modifier.width(artSize).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
+                        MusicArtwork(artwork,palette,Modifier.size(artSize))
+                        MusicAudioDetails(transport.state.uri,Modifier.padding(top=12.dp,bottom=8.dp))
+                    }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         MusicControls(title,error,transport,palette,onShuffle,shuffleBusy)
                         TextButton(onClick={queue=true},modifier=Modifier.align(Alignment.End)) { Text("再生リスト",color=palette.secondary) }
                     }
                 } else {
-                    MusicArtwork(artwork,palette,Modifier.padding(vertical=20.dp).size(artSize))
+                    Column(Modifier.padding(vertical=20.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                        verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        MusicArtwork(artwork,palette,Modifier.size(artSize))
+                        MusicAudioDetails(transport.state.uri)
+                    }
                     Column(Modifier.fillMaxWidth()) {
                         MusicControls(title,error,transport,palette,onShuffle,shuffleBusy)
                         Row(Modifier.fillMaxWidth().padding(top=12.dp),horizontalArrangement=Arrangement.End) {

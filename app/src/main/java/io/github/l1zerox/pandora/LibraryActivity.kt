@@ -109,7 +109,7 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     var importedCount by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("すべて") }
-    var sectionName by rememberSaveable { mutableStateOf(LibrarySection.VIDEO.name) }
+    var sectionName by rememberSaveable { mutableStateOf(LibrarySection.MUSIC.name) }
     val section=LibrarySection.valueOf(sectionName)
     var pickerSection by rememberSaveable { mutableStateOf(sectionName) }
     var albumEditor by rememberSaveable { mutableStateOf(false) }

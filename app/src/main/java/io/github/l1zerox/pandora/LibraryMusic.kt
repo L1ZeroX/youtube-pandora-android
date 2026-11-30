@@ -4,7 +4,7 @@ import java.security.MessageDigest
 import java.util.Locale
 import java.text.Normalizer
 
-internal enum class LibrarySection(val label: String, val mime: String) { VIDEO("動画","video/*"), MUSIC("音楽","audio/*") }
+internal enum class LibrarySection(val label: String, val mime: String) { MUSIC("音楽","audio/*"), VIDEO("動画","video/*") }
 internal fun sectionEntries(entries: List<LibraryEntry>, section: LibrarySection)=entries.filter { it.video == (section == LibrarySection.VIDEO) }
 internal fun musicNumber(text: String?)=text?.substringBefore('/')?.trim()?.toIntOrNull()?.coerceIn(0,999) ?: 0
 private val trackPrefix=Regex("^\\s*([0-9]{1,3})(\\s*[-._]\\s*|\\s+)(\\S.*)$")
