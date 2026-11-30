@@ -4,7 +4,9 @@ Windows版と別プロジェクトのAndroid用アプリです。Android 10以�
 
 ## インストール
 
-**[正式版APK v0.4.39](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.4.39/YoutubePandora-Android-v0.4.39.apk)**（音楽を先頭に表示・音声情報の色分け）
+**[正式版APK v0.4.40](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.4.40/YoutubePandora-Android-v0.4.40.apk)**（音声情報を小さく表示・kHzと枠線ラベル）
+
+v0.4.40では、アートワーク下の音声情報ラベルを小さくし、Hz表記を「44.1 kHz」「48 kHz」などへ変更しました。形式とbitは背景なしの色付き枠線、kHzは従来どおり値に応じた塗りつぶし色で表示します。
 
 v0.4.39では、ライブラリーを開くと先頭の「音楽」タブを表示します。音楽再生画面のアートワーク下へ、形式・サンプリング周波数（Hz）・ビット深度（bit）を色付きラベルで表示します。形式と数値に応じて色が変わり、取得できない数値は「—」になります。縦画面・横画面の両方に対応します。
 
@@ -188,7 +190,7 @@ python scripts/build.py assembleDebug testDebugUnitTest lintDebug
 
 配布用APKを作るには `python scripts/release.py` を実行します。初回に `.signing` 内へ署名鍵を生成します。このフォルダーは公開せずにバックアップしてください。同じ署名鍵を使わないと既存アプリを上書き更新できません。
 
-v0.4.25では、通知センター風の再生バー・差分更新・保存範囲を利用できます。`python scripts/release.py --delta-from release/YoutubePandora-Android-v0.4.38.apk` で正式版APKに加えて差分を生成できます。差分名は `YoutubePandora-Android-v<更新先>-from-v<更新元>.pdelta.gz`。配信時は通常APKと差分の両方が同じリリースに必要で、GitHub APIの両ファイルのSHA-256と、端末の更新元APKのSHA-256を検証します。一致しない場合や差分がない場合は通常APKを取得します。旧版を飛ばす更新には、その更新元に対応する差分を用意してください。このスクリプトはGitHubへ公開しません。[更新内容](RELEASE_NOTES.md)・[検証範囲](VALIDATION.md)。
+v0.4.25では、通知センター風の再生バー・差分更新・保存範囲を利用できます。`python scripts/release.py --delta-from release/YoutubePandora-Android-v0.4.39.apk` で正式版APKに加えて差分を生成できます。差分名は `YoutubePandora-Android-v<更新先>-from-v<更新元>.pdelta.gz`。配信時は通常APKと差分の両方が同じリリースに必要で、GitHub APIの両ファイルのSHA-256と、端末の更新元APKのSHA-256を検証します。一致しない場合や差分がない場合は通常APKを取得します。旧版を飛ばす更新には、その更新元に対応する差分を用意してください。このスクリプトはGitHubへ公開しません。[更新内容](RELEASE_NOTES.md)・[検証範囲](VALIDATION.md)。
 
 端末または起動済みエミュレーターを接続した場合は `python scripts/build.py connectedDebugAndroidTest` で、合成動画の情報取得・MP4保存・24fps変換・MP3保存と画面操作を検証できます。テストが作った保存結果は終了時に削除します。
 

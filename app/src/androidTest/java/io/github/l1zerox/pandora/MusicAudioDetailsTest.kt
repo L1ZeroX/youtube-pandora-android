@@ -63,7 +63,7 @@ class MusicAudioDetailsTest {
         screen.runOnIdle { uri="second" }
         screen.waitUntil { "second" in started }
         screen.onNodeWithText("MP3").assertDoesNotExist()
-        screen.onNodeWithText("— Hz").assertExists()
+        screen.onNodeWithText("— kHz").assertExists()
         screen.runOnIdle { uri="third" }
         screen.waitUntil { "third" in started }
         pending.getValue("third").complete(AudioDetails("FLAC",96000,24))

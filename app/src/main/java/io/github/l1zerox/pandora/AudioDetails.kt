@@ -1,6 +1,7 @@
 package io.github.l1zerox.pandora
 
 import java.util.Locale
+import java.math.BigDecimal
 
 internal enum class AudioInfoTone { RED, GREEN, CHARCOAL, BLUE, WHITE, YELLOW, ORANGE, PURPLE }
 internal data class AudioInfoLabel(val text: String, val tone: AudioInfoTone)
@@ -16,7 +17,7 @@ internal data class AudioDetails(val format: String = "", val sampleRate: Int = 
             "AIFF" -> AudioInfoTone.WHITE
             else -> AudioInfoTone.CHARCOAL
         }),
-        AudioInfoLabel(if(sampleRate > 0) "%,d Hz".format(Locale.US,sampleRate) else "— Hz",when {
+        AudioInfoLabel(if(sampleRate > 0) "${BigDecimal.valueOf(sampleRate.toLong(),3).stripTrailingZeros().toPlainString()} kHz" else "— kHz",when {
             sampleRate <= 0 -> AudioInfoTone.CHARCOAL
             sampleRate < 44_100 -> AudioInfoTone.RED
             sampleRate < 48_000 -> AudioInfoTone.GREEN

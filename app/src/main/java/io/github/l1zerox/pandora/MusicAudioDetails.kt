@@ -1,6 +1,7 @@
 package io.github.l1zerox.pandora
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
@@ -45,12 +46,17 @@ internal fun MusicAudioDetails(uri: String, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun AudioDetailsLabels(details: AudioDetails, modifier: Modifier = Modifier) {
-    FlowRow(modifier.testTag("music-audio-details"),horizontalArrangement=Arrangement.spacedBy(6.dp),
-        verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        details.labels.forEach { label ->
+    FlowRow(modifier.testTag("music-audio-details"),horizontalArrangement=Arrangement.spacedBy(4.dp),
+        verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        details.labels.forEachIndexed { index,label ->
             val color=audioInfoColor(label.tone)
-            Text(label.text,Modifier.background(color,RoundedCornerShape(6.dp)).padding(horizontal=8.dp,vertical=4.dp),
-                color=libraryTextColor(color),fontSize=12.sp,fontWeight=FontWeight.Medium)
+            val shape=RoundedCornerShape(4.dp)
+            val outlined=index != 1
+            val decoration=if(outlined) Modifier.border(1.dp,
+                if(label.tone == AudioInfoTone.CHARCOAL) Color.LightGray else color,shape)
+                else Modifier.background(color,shape)
+            Text(label.text,decoration.padding(horizontal=6.dp,vertical=2.dp),
+                color=if(outlined) Color.White else libraryTextColor(color),fontSize=10.sp,lineHeight=14.sp,fontWeight=FontWeight.Medium)
         }
     }
 }

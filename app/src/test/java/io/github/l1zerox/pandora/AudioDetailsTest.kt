@@ -35,19 +35,24 @@ class AudioDetailsTest {
         val details=sourceAudioDetails("audio/flac",null,88200,24)
         assertEquals(88200,details.sampleRate)
         assertEquals(24,details.bitsPerSample)
-        assertEquals(listOf("FLAC","88,200 Hz","24 bit"),details.labels.map { it.text })
+        assertEquals(listOf("FLAC","88.2 kHz","24 bit"),details.labels.map { it.text })
+        assertEquals("22.05 kHz",AudioDetails("MP3",22050).labels[1].text)
+        assertEquals("44.101 kHz",AudioDetails("FLAC",44101,24).labels[1].text)
+        assertEquals("0.001 kHz",AudioDetails("PCM",1,16).labels[1].text)
     }
     @Test fun missingAndInvalidMetadataHasExplicitNeutralPlaceholders() {
         assertEquals(AudioDetails(),sourceAudioDetails(null,null,-1,0))
         assertEquals(AudioDetails(),sourceAudioDetails(null,null,Int.MAX_VALUE,128))
-        assertEquals(listOf("形式 —","— Hz","— bit"),AudioDetails().labels.map { it.text })
+        assertEquals(listOf("形式 —","— kHz","— bit"),AudioDetails().labels.map { it.text })
         assertTrue(AudioDetails().labels.all { it.tone == AudioInfoTone.CHARCOAL })
     }
-    @Test fun rateLabelUsesUnambiguousHzUnitsAcrossDeviceLocales() {
+    @Test fun rateLabelUsesUnambiguousKilohertzUnitsAcrossDeviceLocales() {
         val previous=Locale.getDefault()
         try {
             Locale.setDefault(Locale.GERMANY)
-            assertEquals("44,100 Hz",AudioDetails("MP3",44100).labels[1].text)
+            assertEquals("44.1 kHz",AudioDetails("MP3",44100).labels[1].text)
+            assertEquals("48 kHz",AudioDetails("AAC",48000).labels[1].text)
+            assertEquals("96 kHz",AudioDetails("FLAC",96000,24).labels[1].text)
         } finally { Locale.setDefault(previous) }
     }
     @Test fun formatAndRateColorsChangeIndependently() {
