@@ -146,6 +146,7 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     val sort=LibrarySort.valueOf(sortName)
     var dubbedOnly by rememberSaveable { mutableStateOf(false) }
     var organize by rememberSaveable { mutableStateOf(false) }
+    var albumOrder by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var addToList by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -153,6 +154,7 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     var resumeEntry by rememberSaveable(stateSaver=LibraryEntrySaver) { mutableStateOf<LibraryEntry?>(null) }
     fun navigateCollection(id: String) {
         collection=id; selected=arrayListOf(); selecting=false
+        if(isAlbumCollection(id) && id != MUSIC_ALBUM_ROOT) sortName=LibrarySort.NEWEST.name
         if(isFolderCollection(id) || isAlbumCollection(id)) controlsExpanded=false
         focusManager.clearFocus(); keyboard?.hide()
     }
@@ -160,7 +162,7 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
         if(folderBrowsing) navigateCollection(folderParent(collection))
         else if(albumBrowsing) navigateCollection(if(albumRoot) "" else MUSIC_ALBUM_ROOT) else onBack()
     }
-    BackHandler(enabled=(folderBrowsing || albumBrowsing) && artworkTarget.isBlank() && !importMenu && !albumEditor && !folderDialog && moveToFolder.isEmpty() && !organize && !appearance && deletion == null && !confirmBatch && resumeEntry == null && addToList.isEmpty()) { navigateBack() }
+    BackHandler(enabled=(folderBrowsing || albumBrowsing) && albumOrder == null && artworkTarget.isBlank() && !importMenu && !albumEditor && !folderDialog && moveToFolder.isEmpty() && !organize && !appearance && deletion == null && !confirmBatch && resumeEntry == null && addToList.isEmpty()) { navigateBack() }
     LaunchedEffect(collection) { gridState.scrollToItem(0) }
     LaunchedEffect(collection,collections.folders) {
         if(collection.startsWith("folder:") && collections.folders.none { it.id == collection }) navigateCollection(LIBRARY_FOLDER_ROOT)
@@ -170,7 +172,8 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
         context.startActivity(Intent(context,PlayerActivity::class.java).apply {
             if(uri != null) putExtra("uri",uri)
             putExtra("collection",playlist)
-            putExtra("librarySort",sortName); putExtra("dubbedOnly",dubbedOnly)
+            putExtra("librarySort",if(isAlbumCollection(playlist) && playlist != collection) LibrarySort.NEWEST.name else sortName)
+            putExtra("dubbedOnly",dubbedOnly)
             if(position != null) putExtra("startPosition",position)
         })
     }
@@ -358,6 +361,8 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
                 TextButton(onClick={navigateCollection(MUSIC_ALBUM_ROOT)}) { Text("アルバム ›") }
                 Text(currentAlbum?.name ?: "アルバムが見つかりません",Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
                 currentAlbum?.let { album -> TextButton(onClick={editArtwork(album.tracks.firstOrNull(),album)}) { Text("画像") } }
+                currentAlbum?.let { album -> TextButton(enabled=album.tracks.isNotEmpty() && !importing,
+                    onClick={focusManager.clearFocus(); keyboard?.hide(); selecting=false; selected=arrayListOf(); albumOrder=album.id}) { Text("曲順") } }
                 if(currentAlbum?.manual == true) TextButton(onClick={editingAlbum=collection; albumEditor=true}) { Text("編集") }
             }
             if(preferences.libraryPlayerVisible && playback.uri.isNotBlank() && playingEntry?.video == (section == LibrarySection.VIDEO)) {
@@ -431,6 +436,12 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     }
     if(appearance) LibraryAppearanceDialog(wallpaper,preferences,playingEntry ?: visible.firstOrNull(),headerAccent,colors,
         onChange=Store::preferences,onDismiss={appearance=false},previewEntries=visible.take(6))
+    albumOrder?.let { id -> albums.firstOrNull { it.id == id }?.let { album ->
+        AlbumOrderDialog(album,onSave={order ->
+            LibraryExtras.saveAlbumOrder(album.id,order)
+            sortName=LibrarySort.NEWEST.name; search=""; albumOrder=null
+        },onDismiss={albumOrder=null})
+    } }
     if(artworkTarget.isNotBlank()) key(artworkTarget) {
         LibraryArtworkEditor(artworkTarget,artworkTitle,entries.firstOrNull { it.uri == artworkTrack },artworkAlbum,onDismiss={artworkTarget=""})
     }

@@ -4,8 +4,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal data class UserPlaylist(val id: String, val name: String, val uris: List<String> = emptyList())
-internal data class LibraryCollections(val favorites: Set<String> = emptySet(), val playlists: List<UserPlaylist> = emptyList(), val folders: List<UserPlaylist> = emptyList(), val albums: List<UserPlaylist> = emptyList()) {
-    fun without(uri: String)=copy(favorites=favorites-uri,playlists=playlists.map { it.copy(uris=it.uris-uri) },folders=folders.map { it.copy(uris=it.uris-uri) },albums=albums.map { it.copy(uris=it.uris-uri) })
+internal data class LibraryCollections(val favorites: Set<String> = emptySet(), val playlists: List<UserPlaylist> = emptyList(), val folders: List<UserPlaylist> = emptyList(), val albums: List<UserPlaylist> = emptyList(),
+    val albumOrders: Map<String,List<String>> = emptyMap()) {
+    fun without(uri: String)=copy(favorites=favorites-uri,playlists=playlists.map { it.copy(uris=it.uris-uri) },folders=folders.map { it.copy(uris=it.uris-uri) },albums=albums.map { it.copy(uris=it.uris-uri) },
+        albumOrders=albumOrders.mapValues { (_,order) -> order-uri })
+    fun withAlbumOrder(id: String, uris: List<String>?): LibraryCollections {
+        require(isAlbumCollection(id) && id != MUSIC_ALBUM_ROOT)
+        return copy(albumOrders=if(uris == null) albumOrders-id else albumOrders+(id to uris.filter(String::isNotBlank).distinct()))
+    }
     fun withAlbum(album: UserPlaylist): LibraryCollections {
         require(album.name.isNotBlank())
         val members=album.uris.toSet()
@@ -26,7 +32,7 @@ internal data class LibraryCollections(val favorites: Set<String> = emptySet(), 
         folders.forEach { array.put(JSONObject().put("id",it.id).put("name",it.name).put("uris",JSONArray(it.uris))) }
     }).put("albums",JSONArray().also { array ->
         albums.forEach { array.put(JSONObject().put("id",it.id).put("name",it.name).put("uris",JSONArray(it.uris))) }
-    }).toString()
+    }).put("albumOrders",JSONObject().also { orders -> albumOrders.forEach { (id,uris) -> orders.put(id,JSONArray(uris)) } }).toString()
     companion object {
         fun parse(text: String): LibraryCollections=runCatching {
             val json=JSONObject(text)
@@ -42,8 +48,11 @@ internal data class LibraryCollections(val favorites: Set<String> = emptySet(), 
             val assigned=mutableSetOf<String>()
             val folders=lists("folders").map { it.copy(uris=it.uris.filter { uri -> assigned.add(uri) }) }
             val albumAssigned=mutableSetOf<String>()
+            val orders=json.optJSONObject("albumOrders")
             LibraryCollections(strings(json.optJSONArray("favorites")).toSet(),lists("playlists"),folders,
-                lists("albums").map { it.copy(uris=it.uris.filter { uri -> albumAssigned.add(uri) }) })
+                lists("albums").map { it.copy(uris=it.uris.filter { uri -> albumAssigned.add(uri) }) },
+                orders?.keys()?.asSequence()?.filter { isAlbumCollection(it) && it != MUSIC_ALBUM_ROOT }
+                    ?.mapNotNull { id -> orders.optJSONArray(id)?.let { id to strings(it) } }?.toMap().orEmpty())
         }.getOrDefault(LibraryCollections())
     }
 }

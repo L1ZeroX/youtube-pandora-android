@@ -51,7 +51,8 @@ internal object LibraryExtras {
         val cleaned=name.trim().take(60); require(cleaned.isNotEmpty())
         change { it.withAlbum(UserPlaylist(key,cleaned,uris)) }; return key
     }
-    fun deleteAlbum(id: String)=change { it.copy(albums=it.albums.filterNot { album -> album.id == id }) }
+    fun deleteAlbum(id: String)=change { it.copy(albums=it.albums.filterNot { album -> album.id == id },albumOrders=it.albumOrders-id) }
+    fun saveAlbumOrder(id: String, uris: List<String>?)=change { it.withAlbumOrder(id,uris) }
     fun forget(uri: String) {
         change { it.without(uri) }; bookmarks.edit().remove(uri).apply()
     }

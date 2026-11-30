@@ -55,8 +55,9 @@ internal fun libraryAlbums(entries: List<LibraryEntry>, data: LibraryCollections
         MusicAlbum(albumId(key),tracks.first().album.trim(),if(artists.size == 1) artists.single() else if(artists.isEmpty()) "" else "複数のアーティスト",albumTracks(tracks),legacyIds=legacy)
     }
     val untagged=audio.filter { it.uri !in assigned && albumNameKey(it.album).isBlank() }
-    return (manual+tagged).sortedBy { libraryTitleKey(it.name) }+
+    val all=(manual+tagged).sortedBy { libraryTitleKey(it.name) }+
         if(untagged.isEmpty()) emptyList() else listOf(MusicAlbum("album-unknown","アルバム情報なし","",albumTracks(untagged)))
+    return all.map { it.copy(tracks=orderedAlbumTracks(it.tracks,data.albumOrders[it.id].orEmpty())) }
 }
 internal fun isAlbumCollection(id: String)=id == MUSIC_ALBUM_ROOT || id.startsWith("album:") || id.startsWith("album-tag:") || id == "album-unknown"
 

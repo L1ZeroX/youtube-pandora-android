@@ -4,7 +4,9 @@ Windows版と別プロジェクトのAndroid用アプリです。Android 10以�
 
 ## インストール
 
-**[正式版APK v0.4.37](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.4.37/YoutubePandora-Android-v0.4.37.apk)**（アルバム内・音楽全体のシャッフル選択）
+**[正式版APK v0.4.38](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.4.38/YoutubePandora-Android-v0.4.38.apk)**（アルバムの曲順をドラッグで変更）
+
+v0.4.38では、アルバムを開いて「曲順」を押すと、右の≡を長押しして上下に並べ替えられます。移動中の曲が浮き上がり、周囲の曲も動きます。上下の端では自動スクロールし、「保存」で確定、「キャンセル」で破棄できます。「元の曲順」から初期順へ戻すこともできます。保存順はアルバムの表示と、次にアルバムから再生を始める時の順番、Android Autoのアルバム一覧に使います。曲番号など元の音楽ファイルは変更しません。
 
 v0.4.37では、音楽の再生画面のシャッフルボタンから「アルバム内」「アルバム外も含める」「オフ」を選べます。アルバム外を含めるとライブラリーの音楽全体が対象になり、動画・ショートは入りません。再生中の曲を残して範囲を切り替えます。手動アルバムにも対応し、オフでは現在の再生リストを維持します。
 
@@ -32,7 +34,7 @@ v0.4.26では、音楽の全画面再生の背景をぼかしたアルバムア�
 
 v0.4.25では、バブル終了後の再開ボタン、動画と音楽を分けたライブラリー、アルバムの自動整理・手動追加、フォルダー管理・一括取り込み、保存範囲バー、再生エフェクト、yt-dlpの更新通知、差分更新を正式版へ統合しました。同じアルバムが分離する問題と、ライブラリーを開くと停止する不具合も修正済みです。
 
-正式版v0.4.36・v0.4.25-beta.11から、同じアプリID・署名、versionCode 76で上書き更新できます。設定・背景・保存ファイル・取り込み済みの曲・アルバム等を引き継ぎます。ベータ版を利用中なら環境設定の「リリース版に戻す」、正式版なら「新しいバージョンを確認」から取得できます。[更新内容](RELEASE_NOTES.md)・[検証状況](VALIDATION.md)。
+正式版v0.4.37・v0.4.25-beta.11から、同じアプリID・署名、versionCode 77で上書き更新できます。設定・背景・保存ファイル・取り込み済みの曲・アルバム等を引き継ぎます。ベータ版を利用中なら環境設定の「リリース版に戻す」、正式版なら「新しいバージョンを確認」から取得できます。[更新内容](RELEASE_NOTES.md)・[検証状況](VALIDATION.md)。
 
 旧ベータ版v0.4.25-beta.11の内容は正式版に統合されています。[ベータ版の履歴](BETA_RELEASE_NOTES.md)。
 
@@ -184,7 +186,7 @@ python scripts/build.py assembleDebug testDebugUnitTest lintDebug
 
 配布用APKを作るには `python scripts/release.py` を実行します。初回に `.signing` 内へ署名鍵を生成します。このフォルダーは公開せずにバックアップしてください。同じ署名鍵を使わないと既存アプリを上書き更新できません。
 
-v0.4.25では、通知センター風の再生バー・差分更新・保存範囲を利用できます。`python scripts/release.py --delta-from release/YoutubePandora-Android-v0.4.36.apk` で正式版APKに加えて差分を生成できます。差分名は `YoutubePandora-Android-v<更新先>-from-v<更新元>.pdelta.gz`。配信時は通常APKと差分の両方が同じリリースに必要で、GitHub APIの両ファイルのSHA-256と、端末の更新元APKのSHA-256を検証します。一致しない場合や差分がない場合は通常APKを取得します。旧版を飛ばす更新には、その更新元に対応する差分を用意してください。このスクリプトはGitHubへ公開しません。[更新内容](RELEASE_NOTES.md)・[検証範囲](VALIDATION.md)。
+v0.4.25では、通知センター風の再生バー・差分更新・保存範囲を利用できます。`python scripts/release.py --delta-from release/YoutubePandora-Android-v0.4.37.apk` で正式版APKに加えて差分を生成できます。差分名は `YoutubePandora-Android-v<更新先>-from-v<更新元>.pdelta.gz`。配信時は通常APKと差分の両方が同じリリースに必要で、GitHub APIの両ファイルのSHA-256と、端末の更新元APKのSHA-256を検証します。一致しない場合や差分がない場合は通常APKを取得します。旧版を飛ばす更新には、その更新元に対応する差分を用意してください。このスクリプトはGitHubへ公開しません。[更新内容](RELEASE_NOTES.md)・[検証範囲](VALIDATION.md)。
 
 端末または起動済みエミュレーターを接続した場合は `python scripts/build.py connectedDebugAndroidTest` で、合成動画の情報取得・MP4保存・24fps変換・MP3保存と画面操作を検証できます。テストが作った保存結果は終了時に削除します。
 
