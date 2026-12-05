@@ -229,7 +229,8 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
         onDispose { context.contentResolver.unregisterContentObserver(observer); lifecycle.removeObserver(resume) }
     }
     val savedAudioChanges by SavedAudioMetadata.changes.collectAsStateWithLifecycle()
-    LaunchedEffect(refresh,savedAudioChanges) {
+    val libraryRevision by LibraryRepository.revision.collectAsStateWithLifecycle()
+    LaunchedEffect(refresh,savedAudioChanges,libraryRevision) {
         loading=true
         try { entries=LibraryRepository.load(context) }
         catch(e: CancellationException) { throw e }

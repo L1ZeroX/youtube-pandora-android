@@ -2,6 +2,7 @@ package io.github.l1zerox.pandora
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +28,11 @@ internal object SavedAudioMetadata {
         savedAutoDubbedMatches(preferences(context).getString(uri,null),revision)
 
     fun revision(context: Context, uri: String): String? = runCatching {
-        context.contentResolver.query(Uri.parse(uri),arrayOf(MediaStore.MediaColumns.SIZE,MediaStore.MediaColumns.DATE_MODIFIED),null,null,null)?.use {
+        val target=Uri.parse(uri)
+        val columns=if(DocumentsContract.isDocumentUri(context,target))
+            arrayOf(DocumentsContract.Document.COLUMN_SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+            else arrayOf(MediaStore.MediaColumns.SIZE,MediaStore.MediaColumns.DATE_MODIFIED)
+        context.contentResolver.query(target,columns,null,null,null)?.use {
             if(it.moveToFirst() && !it.isNull(0) && !it.isNull(1) && it.getLong(0) > 0) "${it.getLong(0)}:${it.getLong(1)}" else null
         }
     }.getOrNull()

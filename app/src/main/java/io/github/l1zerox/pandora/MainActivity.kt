@@ -72,7 +72,12 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
     }
     override fun onStart() { super.onStart(); BubbleRuntime.enter(this) }
-    override fun onResume() { super.onResume(); UpdateRelaunch.onAppVisible(this); BubbleRuntime.sync(this) }
+    override fun onResume() {
+        super.onResume()
+        UpdateRelaunch.onAppVisible(this)
+        BubbleRuntime.sync(this)
+        SavedDownloads.refreshFolderBadges()
+    }
     override fun onStop() { super.onStop(); BubbleRuntime.leave(this) }
     private fun acceptShare(intent: Intent?) {
         if(intent?.action == OPEN_ARTWORK) artworkRequested=true
@@ -97,6 +102,7 @@ fun PandoraScreen(artworkRequested: Boolean = false, onArtworkClosed: ()->Unit =
     var settings by rememberSaveable { mutableStateOf(false) }
     var backgroundSettings by rememberSaveable { mutableStateOf(false) }
     var rangeDialog by rememberSaveable { mutableStateOf(false) }
+    var saveFoldersDialog by rememberSaveable { mutableStateOf(false) }
     var logs by rememberSaveable { mutableStateOf(false) }
     val logSnapshot by AppLog.state.collectAsStateWithLifecycle()
     val updateState by AppUpdates.state.collectAsStateWithLifecycle()
@@ -244,7 +250,13 @@ fun PandoraScreen(artworkRequested: Boolean = false, onArtworkClosed: ()->Unit =
                                 Switch(checked=p.preferJapaneseAudio,onCheckedChange={Store.preferences(p.copy(preferJapaneseAudio=it))},enabled=!s.busy,
                                     modifier=Modifier.semantics { contentDescription="オートダビング版を優先" })
                             }
-                            Text("保存先: 内部ストレージ/${saveRelativePath(p.format)}",fontSize=12.sp)
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("保存先")
+                                    Text(saveLocationLabel(p.format,p.saveFolders.forFormat(p.format)),fontSize=12.sp)
+                                }
+                                OutlinedButton(enabled=!s.busy,onClick={saveFoldersDialog=true}) { Text("変更") }
+                            }
                             Text(if(p.saveRange.enabled) "範囲保存では取得後に映像・音声を変換します。ダウンロード量は減りません。"
                                 else "互換性のある映像は再圧縮せず保存します。フレーム補間はCPUで中間の動きを生成するため時間がかかります。",fontSize=11.sp,color=colors.onSurfaceVariant)
                         }
@@ -267,7 +279,9 @@ fun PandoraScreen(artworkRequested: Boolean = false, onArtworkClosed: ()->Unit =
             if(!Store.state.value.busy) ContextCompat.startForegroundService(context,Intent(context,DownloadService::class.java)
                 .setAction("REFRESH").putExtra("urls",video.url))
         })
-        UpdatePrompt(allowed=!settings && !backgroundSettings && !logs && !artworkRequested && !rangeDialog && !rangeRequested && preview == null && error.isEmpty() && pending == null)
+        if(saveFoldersDialog) SaveFolderSettings(p.saveFolders,s.busy,onDismiss={saveFoldersDialog=false})
+        UpdatePrompt(allowed=!settings && !backgroundSettings && !logs && !artworkRequested && !rangeDialog && !rangeRequested &&
+            !saveFoldersDialog && preview == null && error.isEmpty() && pending == null)
         preview?.let { selected ->
             val video=s.videos.firstOrNull { it.key == selected.key } ?: selected
             var thumbnailTone by remember(video.thumbnail) { mutableStateOf<Color?>(null) }
@@ -289,7 +303,7 @@ fun PandoraScreen(artworkRequested: Boolean = false, onArtworkClosed: ()->Unit =
                 if(video.savedUri.isNotEmpty()) Button(onClick={runCatching {
                     val uri = Uri.parse(video.savedUri)
                     context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,context.contentResolver.getType(uri) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                }.onFailure { error="ファイルを開くアプリが見つかりません。ギャラリーまたはファイル管理で保存先を確認してください。新しい保存先はDownload/YoutubePandora!です。" }}) { Text("保存したファイルを開く") }
+                }.onFailure { error="ファイルを開くアプリが見つかりません。ライブラリーまたはファイル管理で保存先を確認してください。" }}) { Text("保存したファイルを開く") }
             }
         },confirmButton={TextButton(onClick={preview=null}) { Text("閉じる") }},dismissButton={TextButton(enabled=!s.busy,onClick={Store.state.update { it.copy(videos=it.videos.filterNot { it.key == video.key }) }; Store.save(); preview=null}) { Text("一覧から削除") }}) }
         if(settings) {

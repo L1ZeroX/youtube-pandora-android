@@ -48,6 +48,7 @@ internal object LibraryDeletion {
 
     /** Also used after Android has completed an approved delete request. */
     suspend fun finish(context: Context, entry: LibraryEntry) = withContext(Dispatchers.IO+NonCancellable) {
+        if(!entry.imported) SavedDownloads.forgetFolderFile(entry.uri)
         LibraryRepository.forgetImport(context,entry.uri)
         withContext(Dispatchers.Main) { PlaybackRuntime.removeLibraryItem?.invoke(entry.uri) }
         // Removing the current item can emit a final bookmark; clear it after those callbacks.

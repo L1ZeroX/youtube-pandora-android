@@ -15,12 +15,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -29,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -57,10 +61,19 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
     onBack: ()->Unit, onStop: ()->Unit, onShuffle: ((String,MusicShuffleScope)->Unit)? = null, shuffleBusy: Boolean = false) {
     val transport=rememberMusicPlayback(player)
     val palette=remember(source,artwork != null) { musicPalette(source,artworkBackground=artwork != null) }
+    val backdropBounds=remember { mutableStateOf(Rect.Zero) }
+    val labelArtwork by key(artwork) {
+        produceState<Bitmap?>(null) {
+            if(artwork != null) value=withContext(Dispatchers.Default) { blurThumbnail(artwork,maxEdge=72,passes=18) }
+        }
+    }
+    val labelImage=remember(labelArtwork) { labelArtwork?.asImageBitmap() }
     var menu by remember { mutableStateOf(false) }
     var queue by rememberSaveable { mutableStateOf(false) }
     var timer by rememberSaveable { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette.top,lerp(palette.top,palette.bottom,.55f),palette.bottom)))) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned {
+        backdropBounds.value=Rect(it.positionInWindow(),it.size.toSize())
+    }.background(Brush.verticalGradient(listOf(palette.top,lerp(palette.top,palette.bottom,.55f),palette.bottom)))) {
         if(artwork != null) key(artwork) { MusicArtworkBackdrop(artwork) }
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val wide=maxWidth > maxHeight
@@ -92,7 +105,7 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
                     horizontalArrangement=Arrangement.spacedBy(24.dp)) {
                     Column(Modifier.width(artSize).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
                         MusicArtwork(artwork,palette,Modifier.size(artSize))
-                        MusicAudioDetails(transport.state.uri,Modifier.padding(top=12.dp,bottom=8.dp))
+                        MusicAudioDetails(transport.state.uri,labelImage,backdropBounds,Modifier.padding(top=12.dp,bottom=8.dp))
                     }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         MusicControls(title,error,transport,palette,onShuffle,shuffleBusy)
@@ -102,7 +115,7 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
                     Column(Modifier.padding(vertical=20.dp),horizontalAlignment=Alignment.CenterHorizontally,
                         verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         MusicArtwork(artwork,palette,Modifier.size(artSize))
-                        MusicAudioDetails(transport.state.uri)
+                        MusicAudioDetails(transport.state.uri,labelImage,backdropBounds)
                     }
                     Column(Modifier.fillMaxWidth()) {
                         MusicControls(title,error,transport,palette,onShuffle,shuffleBusy)

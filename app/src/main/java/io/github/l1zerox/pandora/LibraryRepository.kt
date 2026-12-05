@@ -47,11 +47,23 @@ internal object LibraryRepository {
                 downloads+=LibraryMetadata.enrich(context,entry,"${cursor.getLong(5)}:${cursor.getLong(6)}")
             }
         }
-        libraryEntries(downloads,readImports(context).map {
+        val folderMedia=SavedDownloads.folderMedia(context)
+        val folderMediaIds=if(downloads.isEmpty()) emptySet() else folderMedia.mapNotNull { saved ->
+            runCatching { MediaStore.getMediaUri(context,saved.entry.uri.toUri())?.let(::mediaStoreIdentity) }.getOrNull()
+        }.toSet()
+        val documentIds=if(folderMedia.isEmpty()) emptySet() else folderMedia.map { importIdentity(it.entry.uri.toUri()) }.toSet()
+        val savedEntries=downloads.filterNot { folderMediaIds.isNotEmpty() && mediaStoreIdentity(it.uri.toUri()) in folderMediaIds }+
+            folderMedia.map { saved ->
+                currentCoroutineContext().ensureActive()
+                LibraryMetadata.enrich(context,saved.entry,saved.revision)
+            }
+        libraryEntries(savedEntries,readImports(context).filterNot { documentIds.isNotEmpty() && importIdentity(it.uri.toUri()) in documentIds }.map {
             currentCoroutineContext().ensureActive()
             LibraryMetadata.enrich(context,it)
         })
     }
+
+    private fun mediaStoreIdentity(uri: Uri)=MediaStore.getVolumeName(uri) to ContentUris.parseId(uri)
 
     private fun readImports(context: Context): List<LibraryEntry> = runCatching {
         val array=JSONArray(preferences(context).getString("items","[]"))

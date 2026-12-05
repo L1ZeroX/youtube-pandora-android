@@ -106,6 +106,8 @@ class Engine(private val context: Context, private val progress: (String, Float?
     fun download(video: Video, preferences: Preferences, workspace: File? = null): String {
         // Reject a known out-of-bounds start before spending time downloading the source.
         resolveSaveRange(preferences.saveRange,video.duration)
+        val folder=preferences.saveFolders.forFormat(preferences.format)
+        if(folder != null) requireSaveFolder(context,folder)
         val work = (workspace ?: File(context.cacheDir, "download-${UUID.randomUUID()}")).apply { mkdirs() }
         try {
             var selectedAudio: AudioDecision? = null
@@ -227,8 +229,16 @@ class Engine(private val context: Context, private val progress: (String, Float?
                 require(kotlin.math.abs((frameRate(rate) ?: 0.0)-60) < .01) { "補間後の60fps検証に失敗しました。" }
             }
             check()
-            progress("端末へ保存中",null,saveRelativePath(preferences.format))
-            val uri=publish(output,"${safeName(video.title)} [${safeName(video.key.substringAfter(':'))}]${range?.fileSuffix().orEmpty()}.${preferences.format.lowercase()}",preferences.format)
+            val format=preferences.format
+            progress("端末へ保存中",null,saveLocationLabel(format,folder))
+            val name="${safeName(video.title)} [${safeName(video.key.substringAfter(':'))}]${range?.fileSuffix().orEmpty()}.${format.lowercase()}"
+            val uri=if(folder == null) publish(output,name,format) else {
+                check()
+                writeFolderDownload(context,folder,name,format,{ copySavedMedia(output,it,::check) }) { document ->
+                    check()
+                    SavedDownloads.record(video,format,document.toString(),preferences.saveRange.identity(),folderFile=name)
+                }.also { AppLog.info("保存","書き込み完了 / $it") }
+            }
             if(preferences.format == "MP4" && autoDubbedMetadataArgs(selectedAudio,audio != null).isNotEmpty()) {
                 runCatching { SavedAudioMetadata.recordAutoDubbed(context,uri) }
                     .onSuccess { AppLog.info("音声ラベル","オートダビング版をライブラリーへ記録 / $uri") }
@@ -271,22 +281,18 @@ class Engine(private val context: Context, private val progress: (String, Float?
     }
     private fun publish(file: File, name: String, format: String): String {
         val resolver = context.contentResolver
-        val isVideo = format == "MP4"
         // Video/Audio insert endpoints reject Download paths; publish typed media via Downloads.
         val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         AppLog.info("保存","開始 / ${saveRelativePath(format)} / ${file.length()} bytes")
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME,name)
-            put(MediaStore.MediaColumns.MIME_TYPE,if(isVideo) "video/mp4" else "audio/mpeg")
+            put(MediaStore.MediaColumns.MIME_TYPE,savedMediaMime(format))
             put(MediaStore.MediaColumns.RELATIVE_PATH,saveRelativePath(format))
             put(MediaStore.MediaColumns.IS_PENDING,1)
         }
         val uri = resolver.insert(collection,values) ?: error("保存先を作成できません。")
         try {
-            resolver.openOutputStream(uri,"w")!!.use { out -> file.inputStream().use { input ->
-                val buffer = ByteArray(256 * 1024)
-                while(true) { check(); val count = input.read(buffer); if(count < 0) break; out.write(buffer,0,count) }
-            } }
+            resolver.openOutputStream(uri,"w")!!.use { copySavedMedia(file,it,::check) }
             check()
             check(resolver.update(uri,ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING,0) },null,null) == 1) {
                 "保存したメディアを公開できませんでした。"
