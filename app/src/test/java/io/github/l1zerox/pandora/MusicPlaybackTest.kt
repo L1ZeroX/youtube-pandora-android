@@ -101,6 +101,11 @@ class MusicPlaybackTest {
         s.transport.previous(); assertEquals("a",s.transport.state.uri)
         s.ready=false; s.transport.select("b"); assertEquals(1,s.index); assertTrue(s.ready)
         s.transport.select("deleted"); assertEquals(1,s.index)
+        s.calls.clear()
+        s.transport.select("a",expectedIndex=1)
+        assertTrue(s.calls.isEmpty())
+        s.transport.select("a",expectedIndex=0)
+        assertEquals(0,s.index)
     }
     @Test fun deniedCommandsAreNotSentAndEndedOrIdlePlaybackCanRestart() {
         val s=Session()

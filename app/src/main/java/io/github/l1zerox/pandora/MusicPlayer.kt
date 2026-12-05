@@ -128,7 +128,7 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
         }
     }
     if(timer) SleepTimerDialog { timer=false }
-    if(queue) PlaybackQueueDialog(player) { queue=false }
+    if(queue) MusicQueueSheet(player,transport,palette,artwork,onShuffle,shuffleBusy) { queue=false }
 
 }
 

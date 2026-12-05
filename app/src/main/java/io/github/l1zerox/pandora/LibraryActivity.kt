@@ -136,7 +136,7 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     val batch by LibraryBatchDeletion.state.collectAsStateWithLifecycle()
     var folderDialog by rememberSaveable { mutableStateOf(false) }
     var moveToFolder by rememberSaveable { mutableStateOf<List<String>>(arrayListOf()) }
-    var collection by rememberSaveable { mutableStateOf("") }
+    var collection by rememberSaveable { mutableStateOf(MUSIC_ALBUM_ROOT) }
     val folderBrowsing=isFolderCollection(collection)
     val folderRoot=collection == LIBRARY_FOLDER_ROOT
     val albumBrowsing=isAlbumCollection(collection)
@@ -160,9 +160,9 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     }
     fun navigateBack() {
         if(folderBrowsing) navigateCollection(folderParent(collection))
-        else if(albumBrowsing) navigateCollection(if(albumRoot) "" else MUSIC_ALBUM_ROOT) else onBack()
+        else if(albumBrowsing && !albumRoot) navigateCollection(MUSIC_ALBUM_ROOT) else onBack()
     }
-    BackHandler(enabled=(folderBrowsing || albumBrowsing) && albumOrder == null && artworkTarget.isBlank() && !importMenu && !albumEditor && !folderDialog && moveToFolder.isEmpty() && !organize && !appearance && deletion == null && !confirmBatch && resumeEntry == null && addToList.isEmpty()) { navigateBack() }
+    BackHandler(enabled=(folderBrowsing || (albumBrowsing && !albumRoot)) && albumOrder == null && artworkTarget.isBlank() && !importMenu && !albumEditor && !folderDialog && moveToFolder.isEmpty() && !organize && !appearance && deletion == null && !confirmBatch && resumeEntry == null && addToList.isEmpty()) { navigateBack() }
     LaunchedEffect(collection) { gridState.scrollToItem(0) }
     LaunchedEffect(collection,collections.folders) {
         if(collection.startsWith("folder:") && collections.folders.none { it.id == collection }) navigateCollection(LIBRARY_FOLDER_ROOT)
@@ -290,7 +290,9 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
             LibraryHeader(headerAccent,loading,::navigateBack,onRefresh={error=""; refresh++})
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 LibrarySection.entries.forEach { tab -> FilterChip(selected=section == tab,modifier=Modifier.weight(1f),
-                    onClick={sectionName=tab.name; filter="すべて"; search=""; dubbedOnly=false; navigateCollection("")},label={Text(tab.label)}) }
+                    onClick={sectionName=tab.name; filter="すべて"; search=""; dubbedOnly=false
+                        navigateCollection(if(tab == LibrarySection.MUSIC) MUSIC_ALBUM_ROOT else "")
+                    },label={Text(tab.label)}) }
             }
             if(section == LibrarySection.MUSIC) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
                 FilterChip(selected=!albumBrowsing,onClick={navigateCollection("")},label={Text("曲")})

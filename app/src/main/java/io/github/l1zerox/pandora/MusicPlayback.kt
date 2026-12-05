@@ -68,10 +68,11 @@ internal class MusicPlayback(private val player: Player?) {
         }
         refresh()
     }
-    fun select(uri: String) {
+    fun select(uri: String, expectedIndex: Int? = null) {
         val p=player ?: return
         if(!p.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM) || !p.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) return
-        val index=(0 until p.mediaItemCount).firstOrNull { p.getMediaItemAt(it).mediaId == uri } ?: return
+        val index=expectedIndex ?: (0 until p.mediaItemCount).firstOrNull { p.getMediaItemAt(it).mediaId == uri } ?: return
+        if(index !in 0 until p.mediaItemCount || p.getMediaItemAt(index).mediaId != uri) return
         p.seekToDefaultPosition(index)
         if(p.playbackState == Player.STATE_IDLE && p.isCommandAvailable(Player.COMMAND_PREPARE)) p.prepare()
         p.play(); refresh()

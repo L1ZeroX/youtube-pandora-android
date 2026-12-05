@@ -72,7 +72,7 @@ internal fun AlbumOrderDialog(album: MusicAlbum, onSave: (List<String>?)->Unit, 
 
 /** Only the handle owns the long-press gesture. Reordering stays local until the user saves. */
 @Composable
-internal fun AlbumTrackReorderList(tracks: List<LibraryEntry>, album: String, modifier: Modifier = Modifier,
+internal fun AlbumTrackReorderList(tracks: List<LibraryEntry>, album: String?, modifier: Modifier = Modifier,
     onMove: (String,String)->Unit) {
     val list=rememberLazyListState()
     val haptic=LocalHapticFeedback.current
