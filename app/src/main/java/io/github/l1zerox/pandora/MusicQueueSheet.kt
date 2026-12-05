@@ -8,7 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -43,7 +44,33 @@ internal fun MusicQueueSheet(player: Player?, transport: MusicPlayback, palette:
     var timer by rememberSaveable { mutableStateOf(false) }
     val timerStatus by PlaybackBetaRuntime.timer.collectAsStateWithLifecycle()
     val state=transport.state
-    val current=snapshot.currentEntry
+    val shown=snapshot
+    val current=shown.currentEntry
+    val canReorder=remember(shown) { shown.canEdit }
+    val indexByKey=remember(shown) {
+        shown.upcoming.associateBy { if(canReorder) shown.entries[it].uri else "slot:$it" }
+    }
+    val originalOrder=remember(indexByKey) { indexByKey.keys.toList() }
+    val order=draft?.takeIf { it.snapshot == shown }?.order ?: originalOrder
+    fun applyOrder(expected: MusicQueueSnapshot, changed: List<String>) {
+        val applied=player != null && applyMusicQueueOrder(player,expected,changed)
+        snapshot=musicQueueSnapshot(player)
+        notice=when {
+            !applied -> "再生リストが変わりました。もう一度お試しください。"
+            expected.shuffled -> "シャッフルをオフにしました。"
+            else -> ""
+        }
+    }
+    val moveItem: (String,String)->Unit = { from,to ->
+        val preview=draft
+        if(preview != null) {
+            if(preview.snapshot == shown) draft=preview.copy(order=moveAlbumTrack(preview.order,from,to))
+        } else if(canReorder) {
+            val changed=moveAlbumTrack(originalOrder,from,to)
+            if(changed != originalOrder) applyOrder(shown,changed)
+        }
+    }
+    val reorder=rememberTrackReorderState(remember(indexByKey) { indexByKey.keys.toSet() },revision=shown,onMove=moveItem)
     val horizontal=LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val sheet=rememberModalBottomSheetState(skipPartiallyExpanded=true)
     DisposableEffect(player) {
@@ -63,85 +90,82 @@ internal fun MusicQueueSheet(player: Player?, transport: MusicPlayback, palette:
     LaunchedEffect(snapshot) {
         if(draft?.let { it.snapshot != snapshot } == true) {
             draft=null
-            notice="再生リストが更新されました。編集を開き直してください。"
+            notice="再生リストが変わりました。もう一度お試しください。"
         }
     }
     ModalBottomSheet(onDismissRequest=onDismiss,sheetState=sheet,
         containerColor=MaterialTheme.colorScheme.surfaceContainerHigh,shape=RoundedCornerShape(topStart=24.dp,topEnd=24.dp)) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(if(horizontal) .92f else .72f).padding(horizontal=16.dp)) {
-            val editing=draft
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(if(editing != null) "再生順を編集" else "次に再生",
-                        style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-                    if(editing == null && current != null) {
-                        Text(current.album.ifBlank { "ライブラリー" },style=MaterialTheme.typography.bodySmall,
-                            color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
-                    }
-                }
-                if(editing == null) FilledTonalButton(enabled=snapshot.canEdit,onClick={
-                    draft=QueueDraft(snapshot,snapshot.nextEntries.map { it.uri })
-                    notice=""
-                }) { Text("編集") }
-                else {
-                    TextButton(onClick={draft=null}) { Text("取消") }
-                    FilledTonalButton(onClick={
-                        val applied=player != null && applyMusicQueueOrder(player,editing.snapshot,editing.order)
-                        draft=null
-                        notice=if(applied) "" else "再生リストが更新されました。編集を開き直してください。"
-                    }) { Text("完了") }
+            Column(Modifier.fillMaxWidth().padding(bottom=4.dp)) {
+                Text("次に再生",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                if(current != null) {
+                    Text(current.album.ifBlank { "ライブラリー" },style=MaterialTheme.typography.bodySmall,
+                        color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
             }
-            if(notice.isNotEmpty()) Text(notice,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
-            if(editing != null) {
-                Text(if(editing.snapshot.shuffled) "長押しで並べ替えます。順番を確定するとシャッフルはオフになります。"
-                    else "右端のつまみを長押しして曲を移動します。",
-                    style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(vertical=4.dp))
-                val entries=editing.snapshot.nextEntries.associateBy { it.uri }
-                AlbumTrackReorderList(editing.order.mapNotNull(entries::get),null,Modifier.weight(1f),onMove={ from,to ->
-                    draft=draft?.let { it.copy(order=moveAlbumTrack(it.order,from,to)) }
-                })
-            } else {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(top=4.dp,bottom=6.dp)) {
-                    item {
-                        if(current == null) Text("再生中の曲はありません。",Modifier.padding(vertical=16.dp))
-                        else CurrentQueueTrack(current,state,artwork,palette,transport::toggle)
-                    }
-                    if(current != null) item {
-                        HorizontalDivider()
-                        Text(if(snapshot.repeatMode == Player.REPEAT_MODE_ONE) "1曲リピート中 · その後の曲" else "このあと再生",
-                            Modifier.padding(top=12.dp,bottom=4.dp),style=MaterialTheme.typography.labelMedium,
-                            color=MaterialTheme.colorScheme.onSurfaceVariant)
-                        if(snapshot.upcoming.isEmpty()) Text("次に再生する曲はありません。",Modifier.padding(vertical=12.dp),
-                            style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    items(snapshot.upcoming,key={it}) { index ->
-                        val entry=snapshot.entries[index]
-                        val image by rememberLibraryArtwork(entry)
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                            .clickable(enabled=state.canSelect) { transport.select(entry.uri,index) }
-                            .padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
-                            QueueTrackArtwork(image,palette)
-                            QueueTrackText(entry,Modifier.weight(1f).padding(start=12.dp))
+            if(notice.isNotEmpty()) Text(notice,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("music-queue-list"),
+                state=reorder.list,contentPadding=PaddingValues(top=4.dp,bottom=6.dp)) {
+                item {
+                    if(current == null) Text("再生中の曲はありません。",Modifier.padding(vertical=16.dp))
+                    else CurrentQueueTrack(current,state,artwork,palette,transport::toggle)
+                }
+                if(current != null) item {
+                    HorizontalDivider()
+                    Text(if(shown.repeatMode == Player.REPEAT_MODE_ONE) "1曲リピート中 · その後の曲" else "このあと再生",
+                        Modifier.padding(top=12.dp,bottom=4.dp),style=MaterialTheme.typography.labelMedium,
+                        color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    if(shown.upcoming.isEmpty()) Text("次に再生する曲はありません。",Modifier.padding(vertical=12.dp),
+                        style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                itemsIndexed(order,key={ _,key -> key }) { position,key ->
+                    val index=indexByKey.getValue(key)
+                    val entry=shown.entries[index]
+                    val image by rememberLibraryArtwork(entry)
+                    val active=reorder.dragging == key
+                    Surface(Modifier.fillMaxWidth().trackReorderMotion(this,reorder,key),
+                        shape=RoundedCornerShape(10.dp),color=if(active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                        shadowElevation=if(active) 6.dp else 0.dp) {
+                        Row(Modifier.heightIn(min=58.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled=state.canSelect && draft == null) { transport.select(entry.uri,index) }
+                                .padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                                QueueTrackArtwork(image,palette)
+                                QueueTrackText(entry,Modifier.weight(1f).padding(start=12.dp))
+                            }
+                            if(canReorder) Box(Modifier.size(48.dp)
+                                .trackReorderHandle(reorder,key,entry.title,order,position,longPress=false,onMove=moveItem,
+                                    onStart={
+                                        notice=""
+                                        draft=QueueDraft(shown,originalOrder)
+                                    },onDrop={
+                                        val preview=draft
+                                        draft=null
+                                        if(preview != null && preview.order != originalOrder) applyOrder(preview.snapshot,preview.order)
+                                    },onCancel={ draft=null }),
+                                contentAlignment=Alignment.Center) {
+                                Icon(painterResource(R.drawable.ic_queue_grip),null,Modifier.size(22.dp),
+                                    tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(top=6.dp,bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    QueueAction("シャッフル",R.drawable.ic_queue_shuffle,state.shuffle && !shuffleBusy,state.canShuffle && !shuffleBusy,
-                        if(shuffleBusy) "変更中" else if(state.shuffle) "オン" else "オフ",palette,Modifier.weight(1f)) {
-                        if(onShuffle == null) transport.shuffle() else current?.let { shuffleUri=it.uri }
-                    }
-                    val repeat=when(state.repeat) {
-                        Player.REPEAT_MODE_ONE -> "1曲"
-                        Player.REPEAT_MODE_ALL -> "全曲"
-                        else -> "オフ"
-                    }
-                    QueueAction(if(state.repeat == Player.REPEAT_MODE_ONE) "1曲リピート" else "リピート",
-                        R.drawable.ic_queue_repeat,state.repeat != Player.REPEAT_MODE_OFF,state.canRepeat,repeat,palette,
-                        Modifier.weight(1f),transport::repeat)
-                    QueueAction("タイマー",R.drawable.ic_queue_timer,timerStatus.active,true,timerStatus.label,palette,Modifier.weight(1f)) {
-                        timer=true
-                    }
+            }
+            Row(Modifier.fillMaxWidth().padding(top=6.dp,bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                QueueAction("シャッフル",R.drawable.ic_queue_shuffle,state.shuffle && !shuffleBusy,state.canShuffle && !shuffleBusy,
+                    if(shuffleBusy) "変更中" else if(state.shuffle) "オン" else "オフ",palette,Modifier.weight(1f)) {
+                    if(onShuffle == null) transport.shuffle() else current?.let { shuffleUri=it.uri }
+                }
+                val repeat=when(state.repeat) {
+                    Player.REPEAT_MODE_ONE -> "1曲"
+                    Player.REPEAT_MODE_ALL -> "全曲"
+                    else -> "オフ"
+                }
+                QueueAction(if(state.repeat == Player.REPEAT_MODE_ONE) "1曲リピート" else "リピート",
+                    R.drawable.ic_queue_repeat,state.repeat != Player.REPEAT_MODE_OFF,state.canRepeat,repeat,palette,
+                    Modifier.weight(1f),transport::repeat)
+                QueueAction("タイマー",R.drawable.ic_queue_timer,timerStatus.active,true,timerStatus.label,palette,Modifier.weight(1f)) {
+                    timer=true
                 }
             }
         }
