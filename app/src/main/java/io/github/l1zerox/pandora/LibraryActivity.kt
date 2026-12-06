@@ -130,6 +130,7 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     val collections by LibraryExtras.state.collectAsStateWithLifecycle()
     val batch by LibraryBatchDeletion.state.collectAsStateWithLifecycle()
     var folderDialog by rememberSaveable { mutableStateOf(false) }
+    var startWithFolderName by rememberSaveable { mutableStateOf(false) }
     var moveToFolder by rememberSaveable { mutableStateOf<List<String>>(arrayListOf()) }
     var collection by rememberSaveable { mutableStateOf(MUSIC_ALBUM_ROOT) }
     val folderBrowsing=isFolderCollection(collection)
@@ -348,7 +349,8 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
             }
             if(folderBrowsing) LibraryFolderPath(
                 name=if(folderRoot) null else if(collection == "unfiled") "未分類" else collections.folders.firstOrNull { it.id == collection }?.name,
-                onRoot={navigateCollection(LIBRARY_FOLDER_ROOT)},onAll={navigateCollection("")},onManage={folderDialog=true})
+                onRoot={navigateCollection(LIBRARY_FOLDER_ROOT)},onAll={navigateCollection("")},
+                onManage={startWithFolderName=false; folderDialog=true},onCreate={startWithFolderName=true; folderDialog=true})
             if(currentPlaylist != null && section == LibrarySection.MUSIC) {
                 val catalog=remember(entries) { entries.associateBy { it.uri } }
                 Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
@@ -402,7 +404,7 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
                         LibraryFolderTile(folder,headerAccent,dark,backdrop,onOpen={navigateCollection(folder.id)})
                     }
                     if(folderRows.isEmpty()) item(key="no-folders",span={GridItemSpan(maxLineSpan)}) {
-                        LibraryFolderCaption("フォルダー管理からフォルダーを作成できます。",dark,backdrop)
+                        LibraryFolderCaption(if(collections.folders.isEmpty()) "フォルダーはまだありません" else "表示できるフォルダーはありません",dark,backdrop)
                     }
                     item(key="unfiled-heading",span={GridItemSpan(maxLineSpan)}) {
                         LibraryFolderCaption("未分類 · ${visible.size}件",dark,backdrop)
@@ -448,7 +450,8 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     UpdatePrompt(allowed=artworkTarget.isBlank() && !browsePlaylists && !importMenu && !albumEditor && !appearance && deletion == null && !importing && error.isBlank() && !organize && addToList.isEmpty() && !confirmBatch && resumeEntry == null && batch == null && !folderDialog && moveToFolder.isEmpty())
     if(albumEditor) LibraryAlbumEditor(entries,collections.albums.firstOrNull { it.id == editingAlbum },
         onSaved={id -> albumEditor=false; navigateCollection(id)},onDismiss={albumEditor=false})
-    if(folderDialog) LibraryFolderDialog(collection,onSelect=::navigateCollection,onDismiss={folderDialog=false})
+    if(folderDialog) LibraryFolderDialog(collection,onSelect=::navigateCollection,onDismiss={folderDialog=false},
+        initiallyCreating=startWithFolderName)
     if(moveToFolder.isNotEmpty()) LibraryFolderDialog(collection,onSelect={},onDismiss={moveToFolder=arrayListOf()},
         moving=moveToFolder,onMoved={moveToFolder=arrayListOf(); selected=arrayListOf(); selecting=false})
     if(organize) LibraryOrganizeDialog(collection,sort,dubbedOnly,onCollection=::navigateCollection,onSort={sortName=it.name},

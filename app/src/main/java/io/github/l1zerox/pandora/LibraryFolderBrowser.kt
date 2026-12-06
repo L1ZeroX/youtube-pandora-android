@@ -14,18 +14,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-internal fun LibraryFolderPath(name: String?, onRoot: ()->Unit, onAll: ()->Unit, onManage: ()->Unit) {
+internal fun LibraryFolderPath(name: String?, onRoot: ()->Unit, onAll: ()->Unit, onManage: ()->Unit, onCreate: ()->Unit) {
     Column(Modifier.fillMaxWidth().testTag("library-folder-path")) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            TextButton(onClick=onRoot) { Text("フォルダー",maxLines=1) }
+            TextButton(onClick=onAll) { Text("すべて",maxLines=1) }
+            Text("›")
+            if(name == null) Text("フォルダー一覧",Modifier.padding(start=8.dp),style=MaterialTheme.typography.titleSmall)
+            else TextButton(onClick=onRoot) { Text("フォルダー",maxLines=1) }
             if(name != null) {
                 Text("›",Modifier.padding(horizontal=4.dp))
                 Text(name,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
             } else Spacer(Modifier.weight(1f))
         }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
-            TextButton(onClick=onAll) { Text("すべてのファイル") }
-            TextButton(onClick=onManage) { Text("フォルダー管理") }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.End)) {
+            if(name == null) FilledTonalButton(onClick=onCreate,modifier=Modifier.weight(1f)) {
+                FolderGlyph()
+                Spacer(Modifier.width(8.dp))
+                Text("新規フォルダー")
+            }
+            OutlinedButton(onClick=onManage) { Text("管理") }
         }
     }
 }
@@ -38,7 +45,7 @@ internal fun LibraryFolderTile(folder: LibraryFolderRow, accent: Color, dark: Bo
         modifier=Modifier.fillMaxWidth().libraryCardGlass(palette,backdrop).testTag("library-folder-${folder.id}")) {
         Row(Modifier.padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text("📁",fontSize=26.sp)
+            FolderGlyph()
             Column(Modifier.weight(1f)) {
                 Text(folder.name,style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
                 Text("${folder.count}件",style=MaterialTheme.typography.bodySmall)
