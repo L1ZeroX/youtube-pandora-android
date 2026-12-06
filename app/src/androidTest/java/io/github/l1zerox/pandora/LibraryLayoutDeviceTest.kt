@@ -67,7 +67,7 @@ class LibraryLayoutDeviceTest {
         var played=0; var deleted=0
         screen.setContent { MaterialTheme {
             Column(Modifier.width(280.dp)) {
-                LibraryLayoutButton(layout,Color(0xFF225599),onOpen={},onSelect={layout=it})
+                LibraryLayoutButton(layout,Color(0xFF225599),onSelect={layout=it})
                 Box(Modifier.width(when(layout.columns) { 3 -> 88.dp; 2 -> 135.dp; else -> 280.dp }).testTag("card")) {
                     LibraryCard(entry,true,backdrop,playback,layout,onDelete={deleted++},onClick={played++})
                 }

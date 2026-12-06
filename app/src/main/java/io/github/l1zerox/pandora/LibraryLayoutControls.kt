@@ -17,10 +17,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun LibraryAppearanceButton(accent: Color, onClick: ()->Unit) {
-    OutlinedIconButton(onClick=onClick,modifier=Modifier.size(48.dp).semantics {
-        contentDescription="表示調整"
-    },colors=IconButtonDefaults.outlinedIconButtonColors(containerColor=accent,contentColor=Color.White)) {
+internal fun LibraryAppearanceButton(accent: Color, modifier: Modifier = Modifier, onClick: ()->Unit) {
+    OutlinedButton(onClick=onClick,modifier=modifier,contentPadding=PaddingValues(horizontal=8.dp),
+        colors=ButtonDefaults.outlinedButtonColors(containerColor=accent,contentColor=Color.White)) {
         val color=LocalContentColor.current
         Canvas(Modifier.size(22.dp)) {
             val stroke=2.dp.toPx()
@@ -33,17 +32,22 @@ internal fun LibraryAppearanceButton(accent: Color, onClick: ()->Unit) {
                 drawCircle(color,radius,Offset(x,y),style=Stroke(stroke))
             }
         }
+        Spacer(Modifier.width(6.dp))
+        Text("表示調整")
     }
 }
 
 @Composable
-internal fun LibraryLayoutButton(layout: LibraryLayout, accent: Color, onOpen: ()->Unit, onSelect: (LibraryLayout)->Unit) {
+internal fun LibraryLayoutButton(layout: LibraryLayout, accent: Color, onSelect: (LibraryLayout)->Unit,
+    modifier: Modifier = Modifier) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
-        OutlinedIconButton(onClick={onOpen(); expanded=true},modifier=Modifier.size(48.dp).semantics {
+    Box(modifier) {
+        OutlinedButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth().semantics {
             contentDescription="レイアウトを変更"; stateDescription=layout.label
-        },colors=IconButtonDefaults.outlinedIconButtonColors(containerColor=accent,contentColor=Color.White)) {
+        },contentPadding=PaddingValues(horizontal=8.dp),colors=ButtonDefaults.outlinedButtonColors(containerColor=accent,contentColor=Color.White)) {
             LibraryLayoutIcon(layout)
+            Spacer(Modifier.width(6.dp))
+            Text("レイアウト")
         }
         DropdownMenu(expanded,onDismissRequest={expanded=false}) {
             LibraryLayout.entries.forEach { option ->

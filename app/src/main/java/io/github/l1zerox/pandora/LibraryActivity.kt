@@ -24,15 +24,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -43,7 +39,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -125,7 +120,7 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var controlsExpanded by rememberSaveable { mutableStateOf(false) }
-    val searchFocus=remember { FocusRequester() }
+    var actionTab by rememberSaveable(sectionName) { mutableStateOf(LibraryActionTab.BROWSE) }
     val focusManager=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
     var appearance by rememberSaveable { mutableStateOf(false) }
@@ -185,6 +180,7 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     }
     fun toggleSelection(uri: String) {
         controlsExpanded=true
+        actionTab=LibraryActionTab.MANAGE
         selecting=true
         selected=ArrayList(if(uri in selected) selected-uri else selected+uri)
     }
@@ -290,14 +286,13 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
             LibraryHeader(headerAccent,loading,::navigateBack,onRefresh={error=""; refresh++})
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 LibrarySection.entries.forEach { tab -> FilterChip(selected=section == tab,modifier=Modifier.weight(1f),
-                    onClick={sectionName=tab.name; filter="すべて"; search=""; dubbedOnly=false
+                    onClick={sectionName=tab.name; filter="すべて"; search=""; searchExpanded=false; dubbedOnly=false
                         navigateCollection(if(tab == LibrarySection.MUSIC) MUSIC_ALBUM_ROOT else "")
                     },label={Text(tab.label)}) }
             }
             if(section == LibrarySection.MUSIC) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
                 FilterChip(selected=!albumBrowsing,onClick={navigateCollection("")},label={Text("曲")})
                 FilterChip(selected=albumBrowsing,onClick={navigateCollection(MUSIC_ALBUM_ROOT); controlsExpanded=false},label={Text("アルバム")})
-                TextButton(onClick={editingAlbum=""; albumEditor=true},enabled=!importing) { Text("＋ アルバムを追加") }
             }
             val controlsSummary=listOfNotNull(
                 filter.takeUnless { it == "すべて" },
@@ -310,52 +305,41 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
                 controlsExpanded=it
                 if(!it) { focusManager.clearFocus(); keyboard?.hide() }
             }) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                Text(if(section == LibrarySection.MUSIC) "音楽ライブラリー" else "動画ライブラリー",fontSize=13.sp)
-                Box {
-                    OutlinedButton(onClick={
-                        if(section == LibrarySection.MUSIC) importMenu=true
-                        else { pickerSection=sectionName; picker.launch(arrayOf(section.mime)) }
-                    },enabled=!importing) {
-                        Text(if(importing) "取り込み中…" else if(section == LibrarySection.MUSIC) "曲を取り込む" else "動画を取り込む")
-                    }
-                    DropdownMenu(importMenu,{importMenu=false}) {
-                        DropdownMenuItem(text={Text("フォルダーをまとめて取り込む")},onClick={importMenu=false; folderPicker.launch(null)})
-                        DropdownMenuItem(text={Text("曲を選んで取り込む")},onClick={importMenu=false; pickerSection=LibrarySection.MUSIC.name; picker.launch(arrayOf("audio/*"))})
+                LibraryActionTabs(actionTab,headerAccent) { tab ->
+                    if(actionTab != tab) { focusManager.clearFocus(); keyboard?.hide(); actionTab=tab }
+                }
+                when(actionTab) {
+                    LibraryActionTab.BROWSE -> LibraryBrowseActions(section,filter,{filter=it},search,{search=it},
+                        searchExpanded,{searchExpanded=it},onFolder={navigateCollection(LIBRARY_FOLDER_ROOT)})
+                    LibraryActionTab.ADD -> LibraryAddActions(section,importing,importMenu,{importMenu=it},
+                        onFiles={pickerSection=sectionName; picker.launch(arrayOf(section.mime))},
+                        onFolder={folderPicker.launch(null)},onAlbum={editingAlbum=""; albumEditor=true})
+                    LibraryActionTab.MANAGE -> {
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            FlowRow(Modifier.fillMaxWidth(),maxItemsInEachRow=if(maxWidth >= 480.dp) 4 else 2,
+                                horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick={organize=true},modifier=Modifier.weight(1f)) { Text("並べ替え") }
+                                OutlinedButton(onClick={
+                                    if(albumRoot) navigateCollection("")
+                                    selecting=!selecting; selected=arrayListOf()
+                                },modifier=Modifier.weight(1f)) {
+                                    Text(if(selecting) "選択を終了" else if(albumRoot) "曲を選択" else "選択")
+                                }
+                                LibraryAppearanceButton(headerAccent,Modifier.weight(1f)) { appearance=true }
+                                LibraryLayoutButton(layout,headerAccent,
+                                    onSelect={Store.preferences(preferences.copy(libraryLayout=it.id))},modifier=Modifier.weight(1f))
+                            }
+                        }
+                        if(selecting) FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.Center) {
+                            Text("${selected.size}件選択",Modifier.padding(vertical=12.dp))
+                            TextButton(onClick={selected=ArrayList(visible.map { it.uri })}) { Text("表示中を全選択") }
+                            TextButton(enabled=selected.isNotEmpty(),onClick={addToList=ArrayList(selected)}) { Text("リストへ") }
+                            TextButton(enabled=selected.isNotEmpty(),onClick={moveToFolder=ArrayList(selected)}) { Text("フォルダーへ") }
+                            TextButton(enabled=selected.isNotEmpty(),onClick={confirmBatch=true}) { Text("削除") }
+                        }
+                        if(playback.uri.isNotBlank() && playingEntry?.video == (section == LibrarySection.VIDEO)) PlaybackBetaMenu(transport.controller)
                     }
                 }
-            }
-            LibraryBrowseButtons(searchExpanded,onFolder={navigateCollection(LIBRARY_FOLDER_ROOT)},onSearch={
-                if(searchExpanded) { search=""; focusManager.clearFocus(); keyboard?.hide() }
-                searchExpanded=!searchExpanded
-            })
-            if(searchExpanded) {
-                OutlinedTextField(search,{search=it},Modifier.fillMaxWidth().focusRequester(searchFocus),singleLine=true,
-                    label={Text("タイトルで検索")},keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
-                    keyboardActions=KeyboardActions(onSearch={focusManager.clearFocus(); keyboard?.hide()}))
-                LaunchedEffect(Unit) { if(!appearance) { searchFocus.requestFocus(); keyboard?.show() } }
-            }
-            if(section == LibrarySection.VIDEO) FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                listOf("すべて","動画","ショート").forEach { option -> FilterChip(selected=filter == option,onClick={filter=option},label={Text(option)}) }
-            }
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                TextButton(onClick={organize=true},modifier=Modifier.weight(1f)) {
-                    val name=if(folderRoot) "フォルダー一覧" else if(collection == "favorites") "♥ お気に入り" else (collections.playlists+collections.folders).firstOrNull { it.id == collection }?.name ?: "未分類".takeIf { collection == "unfiled" } ?: "整理・並び替え"
-                    Text(name+(if(dubbedOnly) " · オートダビング版" else ""),maxLines=1,overflow=TextOverflow.Ellipsis)
-                }
-                TextButton(onClick={selecting=!selecting; selected=arrayListOf()}) { Text(if(selecting) "選択を終了" else "選択") }
-                LibraryAppearanceButton(headerAccent) { focusManager.clearFocus(); keyboard?.hide(); appearance=true }
-                LibraryLayoutButton(layout,headerAccent,onOpen={focusManager.clearFocus(); keyboard?.hide()},
-                    onSelect={Store.preferences(preferences.copy(libraryLayout=it.id))})
-                if(playback.uri.isNotBlank() && playingEntry?.video == (section == LibrarySection.VIDEO)) PlaybackBetaMenu(transport.controller)
-            }
-            if(selecting) FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalArrangement=Arrangement.Center) {
-                Text("${selected.size}件選択",Modifier.padding(vertical=12.dp))
-                TextButton(onClick={selected=ArrayList(visible.map { it.uri })}) { Text("表示中を全選択") }
-                TextButton(enabled=selected.isNotEmpty(),onClick={addToList=ArrayList(selected)}) { Text("リストへ") }
-                TextButton(enabled=selected.isNotEmpty(),onClick={moveToFolder=ArrayList(selected)}) { Text("フォルダーへ") }
-                TextButton(enabled=selected.isNotEmpty(),onClick={confirmBatch=true}) { Text("削除") }
-            }
             }
             if(folderBrowsing) LibraryFolderPath(
                 name=if(folderRoot) null else if(collection == "unfiled") "未分類" else collections.folders.firstOrNull { it.id == collection }?.name,

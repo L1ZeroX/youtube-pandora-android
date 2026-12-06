@@ -1,13 +1,17 @@
-# Youtube Pandora! Android v0.4.44
+# Youtube Pandora! Android v0.5.0
 
-[正式版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.4.44/YoutubePandora-Android-v0.4.44.apk)
+[正式版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.0/YoutubePandora-Android-v0.5.0.apk)
 
-シャッフル中に「再生リスト」を開き、曲の右端の「≡」をドラッグすると、シャッフルをオンにしたまま次の曲から指定した順に再生できます。アルバム内・ライブラリー全体のどちらのシャッフル範囲でも使えます。
+ライブラリーの「操作を表示」から、使いたい操作を3つのタブで選べます。
 
-再生中の曲は現在の位置から続きます。あとでシャッフルをオフにすると、元の再生リスト順に戻ります。
+- **探す**　タイトル検索とフォルダー。動画ではショートの絞り込みもできます。
+- **追加**　曲・動画の取り込み。音楽ではフォルダー単位の取り込みやアルバムの作成もできます。
+- **管理**　並べ替え、複数選択、表示調整、レイアウト変更。曲や動画を長押ししても選択操作を開けます。
+
+検索語はタブを切り替えても維持されます。
 
 単体テスト383件成功、Androidテストのコンパイル成功、Lintエラー0。署名と差分復元を検証済みです。
 
-実機での再生操作は未確認です。[検証状況](VALIDATION.md)。
+実機での画面操作は未確認です。[検証状況](VALIDATION.md)。
 
-正式版v0.4.43からの差分更新に対応しています。versionCode は83です。
+正式版v0.4.44から差分更新できます。versionCode は84です。

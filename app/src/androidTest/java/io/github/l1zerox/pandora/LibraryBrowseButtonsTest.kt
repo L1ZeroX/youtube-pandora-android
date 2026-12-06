@@ -23,7 +23,7 @@ class LibraryBrowseButtonsTest {
             val folder=screen.onNodeWithTag("library-folder-button").assertIsDisplayed()
             val search=screen.onNodeWithTag("library-search-button").assertIsDisplayed()
             val a=folder.fetchSemanticsNode().boundsInRoot; val b=search.fetchSemanticsNode().boundsInRoot
-            assertEquals(a.center.y,b.center.y,1f); assertTrue(a.right < b.left)
+            assertEquals(a.center.y,b.center.y,1f); assertTrue(b.right < a.left)
             folder.performClick(); search.performClick()
         }
         screen.runOnIdle { assertEquals(2,opened); assertFalse(expanded) }
