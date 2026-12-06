@@ -4,6 +4,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal data class UserPlaylist(val id: String, val name: String, val uris: List<String> = emptyList())
+internal fun nextPlaylistName(playlists: List<UserPlaylist>): String {
+    val names = playlists.map { it.name }.toSet()
+    return generateSequence(1) { it + 1 }.map { "マイプレイリスト #$it" }.first { it !in names }
+}
 internal data class LibraryCollections(val favorites: Set<String> = emptySet(), val playlists: List<UserPlaylist> = emptyList(), val folders: List<UserPlaylist> = emptyList(), val albums: List<UserPlaylist> = emptyList(),
     val albumOrders: Map<String,List<String>> = emptyMap()) {
     fun without(uri: String)=copy(favorites=favorites-uri,playlists=playlists.map { it.copy(uris=it.uris-uri) },folders=folders.map { it.copy(uris=it.uris-uri) },albums=albums.map { it.copy(uris=it.uris-uri) },
@@ -17,8 +21,9 @@ internal data class LibraryCollections(val favorites: Set<String> = emptySet(), 
         val members=album.uris.toSet()
         return copy(albums=albums.filterNot { it.id == album.id }.map { it.copy(uris=it.uris.filterNot { uri -> uri in members }) }+album.copy(uris=album.uris.distinct()))
     }
-    fun addTo(id: String, uris: List<String>)=copy(playlists=playlists.map {
-        if(it.id == id) it.copy(uris=(it.uris+uris).distinct()) else it
+    fun addTo(id: String, uris: List<String>)=addTo(setOf(id),uris)
+    fun addTo(ids: Set<String>, uris: List<String>)=copy(playlists=playlists.map {
+        if(it.id in ids) it.copy(uris=(it.uris+uris).distinct()) else it
     })
     fun moveToFolder(id: String, uris: List<String>): LibraryCollections {
         require(id.isEmpty() || folders.any { it.id == id }) { "フォルダーが見つかりません。" }

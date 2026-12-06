@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +39,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.R as MediaUiR
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 
 internal data class MusicPalette(val top: Color, val bottom: Color, val accent: Color, val onAccent: Color, val secondary: Color)
@@ -71,6 +73,11 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
     var menu by remember { mutableStateOf(false) }
     var queue by rememberSaveable { mutableStateOf(false) }
     var timer by rememberSaveable { mutableStateOf(false) }
+    var addUri by rememberSaveable { mutableStateOf("") }
+    var addTitle by rememberSaveable { mutableStateOf("") }
+    val catalogRevision by LibraryRepository.revision.collectAsStateWithLifecycle()
+    var playlistEntries by remember(catalogRevision) { mutableStateOf<List<LibraryEntry>?>(null) }
+    val addCurrent = { addUri=transport.state.uri; addTitle=title }
     Box(Modifier.fillMaxSize().onGloballyPositioned {
         backdropBounds.value=Rect(it.positionInWindow(),it.size.toSize())
     }.background(Brush.verticalGradient(listOf(palette.top,lerp(palette.top,palette.bottom,.55f),palette.bottom)))) {
@@ -108,7 +115,7 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
                         MusicAudioDetails(transport.state.uri,labelImage,backdropBounds,Modifier.padding(top=12.dp,bottom=8.dp))
                     }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                        MusicControls(title,error,transport,palette,onShuffle,shuffleBusy)
+                        MusicControls(title,error,transport,palette,onShuffle,shuffleBusy,addCurrent)
                         TextButton(onClick={queue=true},modifier=Modifier.align(Alignment.End)) { Text("再生リスト",color=palette.secondary) }
                     }
                 } else {
@@ -118,7 +125,7 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
                         MusicAudioDetails(transport.state.uri,labelImage,backdropBounds)
                     }
                     Column(Modifier.fillMaxWidth()) {
-                        MusicControls(title,error,transport,palette,onShuffle,shuffleBusy)
+                        MusicControls(title,error,transport,palette,onShuffle,shuffleBusy,addCurrent)
                         Row(Modifier.fillMaxWidth().padding(top=12.dp),horizontalArrangement=Arrangement.End) {
                             TextButton(onClick={queue=true}) { Text("再生リスト",color=palette.secondary) }
                         }
@@ -129,7 +136,20 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
     }
     if(timer) SleepTimerDialog { timer=false }
     if(queue) MusicQueueSheet(player,transport,palette,artwork,onShuffle,shuffleBusy) { queue=false }
-
+    if(addUri.isNotBlank()) {
+        val context=LocalContext.current
+        val collections by LibraryExtras.state.collectAsStateWithLifecycle()
+        val hasCovers=remember(collections.playlists) { collections.playlists.any { it.uris.isNotEmpty() } }
+        LaunchedEffect(catalogRevision,hasCovers) {
+            if(hasCovers && playlistEntries == null) try { playlistEntries=LibraryRepository.load(context) }
+            catch(e: CancellationException) { throw e }
+            catch(e: Exception) { AppLog.error("プレイリストの表紙",e) }
+        }
+        PlaylistSheet(playlistEntries.orEmpty(),onDismiss={addUri=""},uris=listOf(addUri),songTitle=addTitle,onAdded={
+            addUri=""
+            android.widget.Toast.makeText(context,"プレイリストに追加しました",android.widget.Toast.LENGTH_SHORT).show()
+        })
+    }
 }
 
 @Composable
@@ -156,7 +176,7 @@ private fun MusicArtwork(artwork: Bitmap?, palette: MusicPalette, modifier: Modi
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MusicControls(title: String, error: String, transport: MusicPlayback, palette: MusicPalette,
-    onShuffle: ((String,MusicShuffleScope)->Unit)?, shuffleBusy: Boolean) {
+    onShuffle: ((String,MusicShuffleScope)->Unit)?, shuffleBusy: Boolean, onAddSong: () -> Unit) {
     val state=transport.state
     val preferences by Store.state.collectAsStateWithLifecycle()
     var drag by remember(state.uri) { mutableStateOf<Float?>(null) }
@@ -165,8 +185,13 @@ private fun MusicControls(title: String, error: String, transport: MusicPlayback
     val fraction=drag ?: playbackFraction(state.position,state.duration)
     LaunchedEffect(state.seekable) { if(!state.seekable) drag=null }
     Column(Modifier.fillMaxWidth()) {
-        Text(title,fontSize=22.sp,fontWeight=FontWeight.Bold,color=Color.White,maxLines=2,overflow=TextOverflow.Ellipsis)
-        Text(state.artist.ifBlank { "音楽 · ライブラリー" },fontSize=14.sp,color=palette.secondary,maxLines=1,overflow=TextOverflow.Ellipsis)
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title,fontSize=22.sp,fontWeight=FontWeight.Bold,color=Color.White,maxLines=2,overflow=TextOverflow.Ellipsis)
+                Text(state.artist.ifBlank { "音楽 · ライブラリー" },fontSize=14.sp,color=palette.secondary,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+            if(state.uri.isNotBlank()) AddSongButton(title,Color.White,onAddSong)
+        }
         if(error.isNotBlank()) Text(error,color=Color.White,fontSize=13.sp,modifier=Modifier.padding(top=8.dp))
         PlaybackPositionSlider(mediaKey=state.uri,value=fraction,onValueChange={drag=it},
             onValueChangeFinished={drag?.let { transport.seek(state.uri,it) }; drag=null},enabled=state.seekable,

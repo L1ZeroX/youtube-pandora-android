@@ -55,7 +55,8 @@ internal fun LibraryOrganizeDialog(collection: String, sort: LibrarySort, dubbed
             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
         }
     },confirmButton={TextButton(onClick=onDismiss) { Text("完了") }})
-    if(newList || rename.isNotBlank()) PlaylistNameDialog(data.playlists.firstOrNull { it.id == rename }?.name.orEmpty(),
+    if(newList || rename.isNotBlank()) PlaylistNameDialog(data.playlists.firstOrNull { it.id == rename }?.name ?: nextPlaylistName(data.playlists),
+        creating=newList,
         onDismiss={newList=false; rename=""},onSave={name ->
             if(newList) onCollection(LibraryExtras.create(name)) else LibraryExtras.rename(rename,name)
             newList=false; rename=""
@@ -69,38 +70,17 @@ internal fun LibraryOrganizeDialog(collection: String, sort: LibrarySort, dubbed
 }
 
 @Composable
-internal fun PlaylistNameDialog(initial: String, onDismiss: ()->Unit, onSave: (String)->Unit, kind: String = "プレイリスト") {
+internal fun PlaylistNameDialog(initial: String, onDismiss: ()->Unit, onSave: (String)->Unit, kind: String = "プレイリスト",
+    creating: Boolean = initial.isBlank()) {
     var name by rememberSaveable { mutableStateOf(initial) }
     var error by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest=onDismiss,title={Text(if(initial.isBlank()) "$kind を作成" else "名前を変更")},
+    AlertDialog(onDismissRequest=onDismiss,title={Text(if(creating) "${kind}を作成" else "名前を変更")},
         text={Column {
             OutlinedTextField(name,{name=it.take(60)},singleLine=true,label={Text("名前")})
             if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
         }},confirmButton={TextButton(enabled=name.isNotBlank(),onClick={
             runCatching { onSave(name) }.onFailure { error="保存できませんでした。もう一度お試しください。" }
-        }) { Text("保存") }},dismissButton={TextButton(onClick=onDismiss) { Text("キャンセル") }})
-}
-
-@Composable
-internal fun AddToPlaylistDialog(uris: List<String>, onDismiss: ()->Unit, onAdded: ()->Unit) {
-    val data by LibraryExtras.state.collectAsStateWithLifecycle()
-    var create by rememberSaveable { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest=onDismiss,title={Text("${uris.size}件をプレイリストに追加")},text={
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            data.playlists.forEach { list ->
-                TextButton(onClick={
-                    runCatching { LibraryExtras.add(list.id,uris) }.onSuccess { onAdded() }
-                        .onFailure { error="追加できませんでした。" }
-                },modifier=Modifier.fillMaxWidth()) { Text(list.name) }
-            }
-            TextButton(onClick={create=true}) { Text("＋ 新しいプレイリスト") }
-            if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
-        }
-    },confirmButton={TextButton(onClick=onDismiss) { Text("閉じる") }})
-    if(create) PlaylistNameDialog("",onDismiss={create=false},onSave={
-        LibraryExtras.create(it,uris); create=false; onAdded()
-    })
+        }) { Text(if(creating && kind == "プレイリスト") "作成" else "保存") }},dismissButton={TextButton(onClick=onDismiss) { Text("キャンセル") }})
 }
 
 @Composable

@@ -141,6 +141,8 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     val sort=LibrarySort.valueOf(sortName)
     var dubbedOnly by rememberSaveable { mutableStateOf(false) }
     var organize by rememberSaveable { mutableStateOf(false) }
+    var browsePlaylists by rememberSaveable { mutableStateOf(false) }
+    val currentPlaylist = collections.playlists.firstOrNull { it.id == collection }
     var albumOrder by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var selecting by rememberSaveable { mutableStateOf(false) }
@@ -155,9 +157,11 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     }
     fun navigateBack() {
         if(folderBrowsing) navigateCollection(folderParent(collection))
-        else if(albumBrowsing && !albumRoot) navigateCollection(MUSIC_ALBUM_ROOT) else onBack()
+        else if(albumBrowsing && !albumRoot) navigateCollection(MUSIC_ALBUM_ROOT)
+        else if(currentPlaylist != null && section == LibrarySection.MUSIC) { navigateCollection(""); browsePlaylists=true }
+        else onBack()
     }
-    BackHandler(enabled=(folderBrowsing || (albumBrowsing && !albumRoot)) && albumOrder == null && artworkTarget.isBlank() && !importMenu && !albumEditor && !folderDialog && moveToFolder.isEmpty() && !organize && !appearance && deletion == null && !confirmBatch && resumeEntry == null && addToList.isEmpty()) { navigateBack() }
+    BackHandler(enabled=(folderBrowsing || (albumBrowsing && !albumRoot) || (currentPlaylist != null && section == LibrarySection.MUSIC)) && !browsePlaylists && albumOrder == null && artworkTarget.isBlank() && !importMenu && !albumEditor && !folderDialog && moveToFolder.isEmpty() && !organize && !appearance && deletion == null && !confirmBatch && resumeEntry == null && addToList.isEmpty()) { navigateBack() }
     LaunchedEffect(collection) { gridState.scrollToItem(0) }
     LaunchedEffect(collection,collections.folders) {
         if(collection.startsWith("folder:") && collections.folders.none { it.id == collection }) navigateCollection(LIBRARY_FOLDER_ROOT)
@@ -291,8 +295,9 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
                     },label={Text(tab.label)}) }
             }
             if(section == LibrarySection.MUSIC) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
-                FilterChip(selected=!albumBrowsing,onClick={navigateCollection("")},label={Text("曲")})
+                FilterChip(selected=!albumBrowsing && currentPlaylist == null,onClick={navigateCollection("")},label={Text("曲")})
                 FilterChip(selected=albumBrowsing,onClick={navigateCollection(MUSIC_ALBUM_ROOT); controlsExpanded=false},label={Text("アルバム")})
+                FilterChip(selected=currentPlaylist != null,onClick={browsePlaylists=true},label={Text("プレイリスト")})
             }
             val controlsSummary=listOfNotNull(
                 filter.takeUnless { it == "すべて" },
@@ -344,6 +349,14 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
             if(folderBrowsing) LibraryFolderPath(
                 name=if(folderRoot) null else if(collection == "unfiled") "未分類" else collections.folders.firstOrNull { it.id == collection }?.name,
                 onRoot={navigateCollection(LIBRARY_FOLDER_ROOT)},onAll={navigateCollection("")},onManage={folderDialog=true})
+            if(currentPlaylist != null && section == LibrarySection.MUSIC) {
+                val catalog=remember(entries) { entries.associateBy { it.uri } }
+                Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    PlaylistCover(currentPlaylist,catalog,Modifier.size(42.dp))
+                    Text(currentPlaylist.name,Modifier.weight(1f),maxLines=2,overflow=TextOverflow.Ellipsis)
+                }
+            }
             if(albumBrowsing && !albumRoot) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 TextButton(onClick={navigateCollection(MUSIC_ALBUM_ROOT)}) { Text("アルバム ›") }
                 Text(currentAlbum?.name ?: "アルバムが見つかりません",Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -432,7 +445,7 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     if(artworkTarget.isNotBlank()) key(artworkTarget) {
         LibraryArtworkEditor(artworkTarget,artworkTitle,entries.firstOrNull { it.uri == artworkTrack },artworkAlbum,onDismiss={artworkTarget=""})
     }
-    UpdatePrompt(allowed=artworkTarget.isBlank() && !importMenu && !albumEditor && !appearance && deletion == null && !importing && error.isBlank() && !organize && addToList.isEmpty() && !confirmBatch && resumeEntry == null && batch == null && !folderDialog && moveToFolder.isEmpty())
+    UpdatePrompt(allowed=artworkTarget.isBlank() && !browsePlaylists && !importMenu && !albumEditor && !appearance && deletion == null && !importing && error.isBlank() && !organize && addToList.isEmpty() && !confirmBatch && resumeEntry == null && batch == null && !folderDialog && moveToFolder.isEmpty())
     if(albumEditor) LibraryAlbumEditor(entries,collections.albums.firstOrNull { it.id == editingAlbum },
         onSaved={id -> albumEditor=false; navigateCollection(id)},onDismiss={albumEditor=false})
     if(folderDialog) LibraryFolderDialog(collection,onSelect=::navigateCollection,onDismiss={folderDialog=false})
@@ -440,7 +453,16 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
         moving=moveToFolder,onMoved={moveToFolder=arrayListOf(); selected=arrayListOf(); selecting=false})
     if(organize) LibraryOrganizeDialog(collection,sort,dubbedOnly,onCollection=::navigateCollection,onSort={sortName=it.name},
         onDubbed={dubbedOnly=it},onDismiss={organize=false},allowDubbed=section == LibrarySection.VIDEO)
-    if(addToList.isNotEmpty()) AddToPlaylistDialog(addToList,onDismiss={addToList=arrayListOf()},onAdded={addToList=arrayListOf(); selected=arrayListOf(); selecting=false})
+    if(browsePlaylists) PlaylistSheet(entries,onDismiss={browsePlaylists=false},onOpen={ id ->
+        browsePlaylists=false; search=""; searchExpanded=false; controlsExpanded=false
+        sortName=LibrarySort.NEWEST.name; navigateCollection(id)
+    })
+    if(addToList.isNotEmpty()) PlaylistSheet(entries,onDismiss={addToList=arrayListOf()},uris=addToList,
+        songTitle=addToList.singleOrNull()?.let { uri -> entries.firstOrNull { it.uri == uri }?.title }.orEmpty(),
+        onAdded={
+            addToList=arrayListOf(); selected=arrayListOf(); selecting=false
+            android.widget.Toast.makeText(context,"プレイリストに追加しました",android.widget.Toast.LENGTH_SHORT).show()
+        })
     resumeEntry?.let { entry -> ResumePlaybackDialog(entry,LibraryExtras.position(entry.uri,entry.durationMs),
         onStart={position -> resumeEntry=null; launchPlayer(entry.uri,position)},onDismiss={resumeEntry=null}) }
     if(confirmBatch) AlertDialog(onDismissRequest={confirmBatch=false},title={Text("${selected.size}件のファイルを削除しますか？")},
@@ -489,6 +511,7 @@ internal fun LibraryCard(entry: LibraryEntry, dark: Boolean, backdrop: LibraryBa
                         DropdownMenuItem(text={Text("削除")},onClick={menu=false; onDelete()})
                     }
                 }
-            },footer={if(!selectionMode && playback.uri == entry.uri) LibrarySeekBar(entry.uri,playback,palette,source,backdrop,compact=layout != LibraryLayout.STANDARD)})
+            },addSong=if(entry.video || selectionMode) null else ({AddSongButton(entry.title,palette.content,onPlaylist)}),
+            footer={if(!selectionMode && playback.uri == entry.uri) LibrarySeekBar(entry.uri,playback,palette,source,backdrop,compact=layout != LibraryLayout.STANDARD)})
     }
 }

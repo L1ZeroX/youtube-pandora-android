@@ -20,17 +20,28 @@ internal object LibraryExtras {
         state.value=next
     }
     fun favorite(uri: String)=change { it.copy(favorites=if(uri in it.favorites) it.favorites-uri else it.favorites+uri) }
-    fun create(name: String, uris: List<String> = emptyList()): String {
+    fun create(name: String, uris: List<String> = emptyList(), alsoAddTo: Set<String> = emptySet()): String {
         val cleaned=name.trim().take(60); require(cleaned.isNotEmpty()) { "名前を入力してください。" }
         val id=UUID.randomUUID().toString()
-        change { it.copy(playlists=it.playlists+UserPlaylist(id,cleaned,uris.distinct())) }; return id
+        change { current ->
+            val updated = current.addTo(alsoAddTo,uris)
+            updated.copy(playlists=updated.playlists+UserPlaylist(id,cleaned,uris.distinct()))
+        }
+        return id
     }
     fun rename(id: String, name: String) {
         val cleaned=name.trim().take(60); require(cleaned.isNotEmpty())
         change { it.copy(playlists=it.playlists.map { list -> if(list.id == id) list.copy(name=cleaned) else list }) }
     }
-    fun deletePlaylist(id: String)=change { it.copy(playlists=it.playlists.filterNot { list -> list.id == id }) }
-    fun add(id: String, uris: List<String>)=change { it.addTo(id,uris) }
+    fun deletePlaylist(id: String) {
+        change { it.copy(playlists=it.playlists.filterNot { list -> list.id == id }) }
+        if (playlistArtworkKey(id) in LibraryArtwork.state.value) LibraryArtwork.set(playlistArtworkKey(id),null)
+    }
+    fun add(ids: Set<String>, uris: List<String>)=change { current ->
+        require(ids.isNotEmpty() && current.playlists.map { it.id }.containsAll(ids)) { "プレイリストが見つかりません。" }
+        current.addTo(ids,uris)
+    }
+    fun add(id: String, uris: List<String>)=add(setOf(id),uris)
     fun removeFrom(id: String, uris: Set<String>)=change { it.copy(playlists=it.playlists.map { list ->
         if(list.id == id) list.copy(uris=list.uris.filterNot { uri -> uri in uris }) else list
     }) }

@@ -12,6 +12,7 @@ import java.io.File
 
 internal fun albumArtworkKey(id: String)="album:$id"
 internal fun trackArtworkKey(uri: String)="track:$uri"
+internal fun playlistArtworkKey(id: String)="playlist:$id"
 internal fun libraryArtworkKeys(entry: LibraryEntry, data: LibraryCollections): List<String> {
     if(entry.video) return emptyList()
     val manual=data.albums.firstOrNull { entry.uri in it.uris }
@@ -40,7 +41,7 @@ internal object LibraryArtwork {
     fun file(entry: LibraryEntry)=libraryArtworkKeys(entry,LibraryExtras.state.value).firstNotNullOfOrNull(::file)
     @Synchronized fun set(key: String, image: File?) {
         check(::prefs.isInitialized)
-        require(key.startsWith("album:") || key.startsWith("track:"))
+        require(key.startsWith("album:") || key.startsWith("track:") || key.startsWith("playlist:"))
         if(image != null) require(image.isFile && image.parentFile?.canonicalFile == directory && validName(image.name))
         val previous=state.value[key]
         val next=state.value.toMutableMap().apply { if(image == null) remove(key) else put(key,image.name) }

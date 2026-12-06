@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.sp
 /** Shared with the appearance preview; transport and deletion actions remain owned by the screen. */
 @Composable
 internal fun LibraryCardBody(entry: LibraryEntry, artwork: Bitmap?, palette: LibraryPalette, layout: LibraryLayout,
-    play: @Composable ()->Unit, menu: @Composable ()->Unit, footer: @Composable ()->Unit = {}) {
+    play: @Composable ()->Unit, menu: @Composable ()->Unit, addSong: (@Composable ()->Unit)? = null, footer: @Composable ()->Unit = {}) {
     val compact=layout == LibraryLayout.COMPACT
     val details=layout == LibraryLayout.DETAILS
     val three=layout == LibraryLayout.GRID_THREE
@@ -33,6 +33,7 @@ internal fun LibraryCardBody(entry: LibraryEntry, artwork: Bitmap?, palette: Lib
                         color=palette.content,fontSize=if(compact) 14.sp else 16.sp)
                     LibraryCardInfo(entry,palette,false)
                 }
+                addSong?.invoke()
                 if(compact || details) Row(verticalAlignment=Alignment.CenterVertically) { play(); menu() }
                 else Column(horizontalAlignment=Alignment.CenterHorizontally) { play(); menu() }
             }
@@ -42,6 +43,8 @@ internal fun LibraryCardBody(entry: LibraryEntry, artwork: Bitmap?, palette: Lib
                     if(layout == LibraryLayout.LARGE && entry.video) 16f/9f else 1f))
                 Surface(modifier=Modifier.align(Alignment.TopEnd),shape=RoundedCornerShape(12.dp),
                     color=palette.surface,contentColor=palette.content) { menu() }
+                if (addSong != null) Surface(modifier=Modifier.align(Alignment.BottomStart),shape=RoundedCornerShape(12.dp),
+                    color=palette.surface,contentColor=palette.content) { addSong() }
             }
             Spacer(Modifier.height(8.dp))
             Text(entry.title,maxLines=2,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold,color=palette.content,

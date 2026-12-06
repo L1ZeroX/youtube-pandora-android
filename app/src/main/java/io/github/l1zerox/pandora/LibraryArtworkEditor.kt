@@ -19,7 +19,8 @@ import kotlinx.coroutines.*
 import java.io.File
 
 @Composable
-internal fun LibraryArtworkEditor(target: String, title: String, entry: LibraryEntry?, album: String? = null, onDismiss: ()->Unit) {
+internal fun LibraryArtworkEditor(target: String, title: String, entry: LibraryEntry?, album: String? = null,
+    preview: (@Composable () -> Unit)? = null, onDismiss: ()->Unit) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     var pending by rememberSaveable(target) { mutableStateOf<String?>(null) }
@@ -35,7 +36,8 @@ internal fun LibraryArtworkEditor(target: String, title: String, entry: LibraryE
     if(pending == null) AlertDialog(onDismissRequest=onDismiss,title={Text("アートワークを変更")},text={
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(title)
-            current?.let { Image(it.asImageBitmap(),"現在のアートワーク",Modifier.fillMaxWidth().height(180.dp),contentScale=ContentScale.Fit) }
+            if (preview != null) preview()
+            else current?.let { Image(it.asImageBitmap(),"現在のアートワーク",Modifier.fillMaxWidth().height(180.dp),contentScale=ContentScale.Fit) }
             Button(onClick={picker.launch(arrayOf("image/*"))},enabled=!saving) { Text("画像を選んでトリミング") }
             OutlinedButton(onClick={
                 scope.launch { saving=true; error=""
