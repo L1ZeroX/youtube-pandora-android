@@ -15,6 +15,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 internal data class PlaybackStatus(val uri: String = "", val title: String = "", val playing: Boolean = false)
@@ -42,14 +43,16 @@ class PlaybackService : MediaLibraryService() {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     override fun onCreate() {
         super.onCreate()
-        BassRuntime.enabled=playbackBassEnabled(Store.state.value.preferences)
-        BassRuntime.bars=PlaybackEffect.fromId(Store.state.value.preferences.libraryPlayerEffect) == PlaybackEffect.BARS
+        val preferences=Store.state.value.preferences
+        BassRuntime.enabled=playbackBassEnabled(preferences,BassRuntime.level.subscriptionCount.value > 0)
+        BassRuntime.bars=preferences.libraryPlayerWave && PlaybackEffect.fromId(preferences.libraryPlayerEffect) == PlaybackEffect.BARS
         scope.launch {
-            Store.state.map { playbackBassEnabled(it.preferences) to (PlaybackEffect.fromId(it.preferences.libraryPlayerEffect) == PlaybackEffect.BARS) }
-                .distinctUntilChanged().collect { (enabled,bars) ->
-                    BassRuntime.bars=bars; BassRuntime.enabled=enabled
-                    BassRuntime.level.value=0f; BassRuntime.spectrum.value=emptyList()
-                }
+            combine(Store.state.map { it.preferences }.distinctUntilChanged(),BassRuntime.level.subscriptionCount) { p, listeners ->
+                playbackBassEnabled(p,listeners > 0) to (p.libraryPlayerWave && PlaybackEffect.fromId(p.libraryPlayerEffect) == PlaybackEffect.BARS)
+            }.distinctUntilChanged().collect { (enabled,bars) ->
+                BassRuntime.bars=bars; BassRuntime.enabled=enabled
+                BassRuntime.level.value=0f; BassRuntime.spectrum.value=emptyList()
+            }
         }
         val player=ExoPlayer.Builder(this,BassRenderersFactory(this))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),true)

@@ -73,6 +73,7 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
     var menu by remember { mutableStateOf(false) }
     var queue by rememberSaveable { mutableStateOf(false) }
     var timer by rememberSaveable { mutableStateOf(false) }
+    var buttonEffects by rememberSaveable { mutableStateOf(false) }
     var addUri by rememberSaveable { mutableStateOf("") }
     var addTitle by rememberSaveable { mutableStateOf("") }
     val catalogRevision by LibraryRepository.revision.collectAsStateWithLifecycle()
@@ -104,6 +105,7 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
                         DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                             DropdownMenuItem(text={Text("再生リスト")},onClick={menu=false; queue=true})
                             DropdownMenuItem(text={Text("スリープタイマー")},onClick={menu=false; timer=true})
+                            DropdownMenuItem(text={Text("ボタンのエフェクト（実験）")},onClick={menu=false; buttonEffects=true})
                             DropdownMenuItem(text={Text("停止")},enabled=player != null,onClick={menu=false; onStop()})
                         }
                     }
@@ -135,6 +137,11 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
         }
     }
     if(timer) SleepTimerDialog { timer=false }
+    if(buttonEffects) {
+        val settings by Store.state.collectAsStateWithLifecycle()
+        MusicButtonEffectsDialog(MusicButtonEffect.fromId(settings.preferences.musicButtonEffect),palette.accent,
+            onSelect={Store.musicButtonEffect(it); buttonEffects=false},onDismiss={buttonEffects=false})
+    }
     if(queue) MusicQueueSheet(player,transport,palette,artwork,onShuffle,shuffleBusy) { queue=false }
     if(addUri.isNotBlank()) {
         val context=LocalContext.current
@@ -179,6 +186,9 @@ private fun MusicControls(title: String, error: String, transport: MusicPlayback
     onShuffle: ((String,MusicShuffleScope)->Unit)?, shuffleBusy: Boolean, onAddSong: () -> Unit) {
     val state=transport.state
     val preferences by Store.state.collectAsStateWithLifecycle()
+    val buttonEffect=MusicButtonEffect.fromId(preferences.preferences.musicButtonEffect)
+    val buttonMotion=rememberButtonMotion(buttonEffect,state.advancing,state.uri)
+    val buttonColors=remember(palette.accent) { buttonGradient(palette.accent) }
     var drag by remember(state.uri) { mutableStateOf<Float?>(null) }
     var shuffleUri by rememberSaveable { mutableStateOf<String?>(null) }
     shuffleUri?.let { expected -> MusicShuffleDialog(onChoose={option -> shuffleUri=null; onShuffle?.invoke(expected,option)},onDismiss={shuffleUri=null}) }
@@ -207,17 +217,35 @@ private fun MusicControls(title: String, error: String, transport: MusicPlayback
                 if(state.shuffle) palette.accent else palette.secondary,
                 { if(onShuffle == null) transport.shuffle() else shuffleUri=state.uri },
                 if(shuffleBusy) "変更中" else if(state.shuffle) MusicShuffleScope.entries.firstOrNull { it.name == state.shuffleScope }?.label ?: "オン" else "オフ")
-            MusicIconButton(MediaUiR.drawable.exo_icon_previous,"前の曲",state.canPrevious,palette.accent,transport::previous)
-            FilledIconButton(onClick=transport::toggle,enabled=state.canPlay,shape=CircleShape,modifier=Modifier.size(68.dp),
-                colors=IconButtonDefaults.filledIconButtonColors(containerColor=palette.accent,contentColor=palette.onAccent)) {
-                Icon(painterResource(if(state.playing) MediaUiR.drawable.exo_icon_pause else MediaUiR.drawable.exo_icon_play),
-                    if(state.playing) "一時停止" else "再生",Modifier.size(38.dp))
-            }
-            MusicIconButton(MediaUiR.drawable.exo_icon_next,"次の曲",state.canNext,palette.accent,transport::next)
+            MusicTransportButton(MediaUiR.drawable.exo_icon_previous,"前の曲",state.canPrevious,transport::previous,
+                palette,buttonEffect,buttonColors,buttonMotion)
+            MusicTransportButton(if(state.playing) MediaUiR.drawable.exo_icon_pause else MediaUiR.drawable.exo_icon_play,
+                if(state.playing) "一時停止" else "再生",state.canPlay,transport::toggle,
+                palette,buttonEffect,buttonColors,buttonMotion,primary=true)
+            MusicTransportButton(MediaUiR.drawable.exo_icon_next,"次の曲",state.canNext,transport::next,
+                palette,buttonEffect,buttonColors,buttonMotion)
             MusicIconButton(if(state.repeat == Player.REPEAT_MODE_ONE) MediaUiR.drawable.exo_icon_repeat_one else MediaUiR.drawable.exo_icon_repeat_all,
                 "リピート",state.canRepeat,if(state.repeat != Player.REPEAT_MODE_OFF) palette.accent else palette.secondary,transport::repeat,
                 when(state.repeat) { Player.REPEAT_MODE_ALL -> "全曲"; Player.REPEAT_MODE_ONE -> "1曲"; else -> "オフ" })
         }
+    }
+}
+
+@Composable
+internal fun MusicTransportButton(@DrawableRes icon: Int, label: String, enabled: Boolean, onClick: ()->Unit,
+    palette: MusicPalette, effect: MusicButtonEffect, colors: ButtonGradient, motion: State<Float>, primary: Boolean = false) {
+    val iconSize=if(primary) 38.dp else 28.dp
+    if(!primary && (effect == MusicButtonEffect.OFF || !enabled)) {
+        MusicIconButton(icon,label,enabled,palette.accent,onClick)
+        return
+    }
+    val gradient=enabled && effect != MusicButtonEffect.OFF
+    FilledIconButton(onClick=onClick,enabled=enabled,shape=CircleShape,modifier=Modifier.size(if(primary) 68.dp else 48.dp),
+        colors=IconButtonDefaults.filledIconButtonColors(containerColor=if(primary) palette.accent else Color.Transparent,
+            contentColor=if(gradient) Color.Black else palette.onAccent)) {
+        Box(Modifier.size(if(primary) 68.dp else 38.dp)
+            .then(if(gradient) Modifier.musicButtonFace(effect,colors) { motion.value } else Modifier),
+            contentAlignment=Alignment.Center) { Icon(painterResource(icon),label,Modifier.size(iconSize)) }
     }
 }
 

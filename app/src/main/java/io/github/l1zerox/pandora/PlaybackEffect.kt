@@ -12,7 +12,9 @@ internal enum class PlaybackEffect(val id: String, val label: String) {
     companion object { fun fromId(id: String)=if(id == "bass_100hz") BASS else entries.firstOrNull { it.id == id } ?: WAVE }
 }
 
-internal fun playbackBassEnabled(p: Preferences)=p.libraryPlayerWave && PlaybackEffect.fromId(p.libraryPlayerEffect).reactsToBass(p.libraryNotificationBass)
+internal fun playbackBassEnabled(p: Preferences, buttonListening: Boolean = false) =
+    (p.libraryPlayerWave && PlaybackEffect.fromId(p.libraryPlayerEffect).reactsToBass(p.libraryNotificationBass)) ||
+        (buttonListening && p.musicButtonEffect == MusicButtonEffect.BASS.id)
 
 /** Soft, filled crests above the track, observed on the device's notification media player. */
 internal fun notificationWaveHeight(x: Float, played: Float, wavelength: Float, amplitude: Float, phase: Float): Float {

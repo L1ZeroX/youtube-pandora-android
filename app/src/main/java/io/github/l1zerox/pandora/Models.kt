@@ -21,7 +21,8 @@ data class Preferences(val format: String = "MP4", val quality: String = "1080p�
     val libraryLayout: String = "standard", val libraryPlayerVisible: Boolean = true,
     val libraryPlayerScale: Float = DEFAULT_LIBRARY_PLAYER_SCALE, val libraryPlayerWave: Boolean = true,
     val libraryPlayerEffect: String = "wave", val saveRange: SaveRange = SaveRange(),
-    val libraryNotificationBass: Boolean = true, val saveFolders: SaveFolders = SaveFolders())
+    val libraryNotificationBass: Boolean = true, val saveFolders: SaveFolders = SaveFolders(),
+    val musicButtonEffect: String = "off")
 data class ScreenState(val videos: List<Video> = emptyList(), val busy: Boolean = false,
     val message: String = "URLを貼り付けて情報を取得してください。", val progress: Float? = null,
     val detail: String = "", val current: String = "", val done: Int = 0, val total: Int = 0,
@@ -75,7 +76,7 @@ object Store {
             LibraryLayout.fromId(p.optString("libraryLayout")).id,p.optBoolean("libraryPlayerVisible",true),
             libraryPlayerScale(p.optDouble("libraryPlayerScale",DEFAULT_LIBRARY_PLAYER_SCALE.toDouble()).toFloat()),p.optBoolean("libraryPlayerWave",true),
             PlaybackEffect.fromId(p.optString("libraryPlayerEffect")).id,readSaveRange(p.optJSONObject("saveRange")),p.optBoolean("libraryNotificationBass",true),
-            readSaveFolders(p.optJSONObject("saveFolders")))
+            readSaveFolders(p.optJSONObject("saveFolders")),MusicButtonEffect.fromId(p.optString("musicButtonEffect")).id)
         val videos = runCatching {
             val array = JSONArray(data.getString("queue", "[]"))
             (0 until array.length()).map { index ->
@@ -102,6 +103,10 @@ object Store {
     }
     fun edit(key: String, transform: (Video) -> Video) { state.update { s -> s.copy(videos=s.videos.map { if(it.key == key) transform(it) else it }) } }
     fun preferences(p: Preferences) { state.update { it.copy(preferences=p) }; save() }
+    internal fun musicButtonEffect(effect: MusicButtonEffect) {
+        state.update { it.copy(preferences=it.preferences.copy(musicButtonEffect=effect.id)) }
+        save()
+    }
     fun saveFolder(format: String, folder: SaveFolder?) {
         state.update { screen ->
             if(screen.busy) screen else screen.copy(preferences=screen.preferences.copy(saveFolders=screen.preferences.saveFolders.withFolder(format,folder)))
@@ -133,6 +138,7 @@ object Store {
             .put("libraryPlayerVisible",p.libraryPlayerVisible).put("libraryPlayerScale",libraryPlayerScale(p.libraryPlayerScale))
             .put("libraryPlayerWave",p.libraryPlayerWave)
             .put("libraryPlayerEffect",PlaybackEffect.fromId(p.libraryPlayerEffect).id)
+            .put("musicButtonEffect",MusicButtonEffect.fromId(p.musicButtonEffect).id)
             .put("libraryNotificationBass",p.libraryNotificationBass)
             .put("saveRange",p.saveRange.json())
             .put("saveFolders",p.saveFolders.json())
