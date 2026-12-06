@@ -22,6 +22,7 @@ internal object PlaybackRuntime {
     val state=MutableStateFlow(PlaybackStatus())
     // Main-thread callback owned by the service; deletion also works while the UI controller is disconnected.
     var removeLibraryItem: ((String)->Unit)? = null
+    var reorderShuffledQueue: ((MusicQueueSnapshot,List<String>)->Boolean)? = null
 }
 
 internal fun removeLibraryMedia(player: Player, uri: String) {
@@ -71,6 +72,7 @@ class PlaybackService : MediaLibraryService() {
         artworkSync=PlaybackArtworkSync(this,player)
         betaTools=PlaybackBetaTools(player)
         PlaybackRuntime.removeLibraryItem={ uri -> removeLibraryMedia(player,uri) }
+        PlaybackRuntime.reorderShuffledQueue={ expected,order -> applyMusicQueueOrder(player,expected,order) }
     }
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
     override fun onDestroy() {
@@ -79,6 +81,7 @@ class PlaybackService : MediaLibraryService() {
         artworkSync?.close(); artworkSync=null
         betaTools?.close(); betaTools=null
         PlaybackRuntime.removeLibraryItem=null
+        PlaybackRuntime.reorderShuffledQueue=null
         session?.run { player.release(); release() }; session=null
         PlaybackRuntime.state.value=PlaybackStatus()
         super.onDestroy()

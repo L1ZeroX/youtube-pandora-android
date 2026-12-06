@@ -181,6 +181,46 @@ class LibraryPlaybackTest {
         }
     }
 
+    @Test fun controllerPlaysEditedShuffleOrderAndPreservesThePhysicalPlaylist() {
+        val items=(1..5).map { LibraryEntry("file:///queue-test/$it.mp3","Track $it","audio/mpeg").mediaItem() }
+        lateinit var future: ListenableFuture<MediaController>
+        instrumentation.runOnMainSync {
+            future=MediaController.Builder(context,SessionToken(context,ComponentName(context,PlaybackService::class.java))).buildAsync()
+        }
+        val player=future.get(10,TimeUnit.SECONDS)
+        try {
+            instrumentation.runOnMainSync {
+                player.setMediaItems(items,2,2_500)
+                player.repeatMode=Player.REPEAT_MODE_ALL
+                player.shuffleModeEnabled=true
+            }
+            lateinit var original: MusicQueueSnapshot
+            lateinit var desired: List<String>
+            waitFor {
+                original=musicQueueSnapshot(player)
+                desired=original.nextEntries.map { it.uri }.reversed()
+                original.shuffled && original.repeatMode == Player.REPEAT_MODE_ALL && desired.size == 4 &&
+                    applyMusicQueueOrder(player,original,desired)
+            }
+            waitFor { musicQueueSnapshot(player).nextEntries.map { it.uri } == desired }
+            instrumentation.runOnMainSync {
+                assertFalse(applyMusicQueueOrder(player,original,desired))
+                assertTrue(player.shuffleModeEnabled)
+                assertEquals(items[2].mediaId,player.currentMediaItem?.mediaId)
+                assertEquals(2_500L,player.currentPosition)
+                assertFalse(player.playWhenReady)
+                assertEquals(items.map { it.mediaId },items.indices.map { player.getMediaItemAt(it).mediaId })
+            }
+            for(uri in desired) {
+                instrumentation.runOnMainSync { player.seekToNextMediaItem() }
+                waitFor { player.currentMediaItem?.mediaId == uri && player.shuffleModeEnabled }
+            }
+        } finally {
+            instrumentation.runOnMainSync { player.stop(); player.clearMediaItems(); MediaController.releaseFuture(future) }
+            context.stopService(Intent(context,PlaybackService::class.java))
+        }
+    }
+
     @Test fun videoContinuesInPipAndPausesWhenItsWindowCloses() {
         assumeTrue(context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
         YoutubeDL.init(context); FFmpeg.init(context)

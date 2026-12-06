@@ -1,6 +1,10 @@
 package io.github.l1zerox.pandora
 
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
+import androidx.media3.session.MediaController
+import kotlin.random.Random
 
 internal data class MusicQueueSnapshot(
     val entries: List<LibraryEntry> = emptyList(),
@@ -81,13 +85,47 @@ internal fun musicQueueMoves(count: Int, current: Int, upcoming: List<Int>, desi
     return moves
 }
 
+/** Replace the upcoming slots in the existing permutation, including slots across a repeat-all wrap. */
+internal fun editedShuffleOrder(shuffled: List<Int>, current: Int, upcoming: List<Int>, desired: List<Int>): IntArray? {
+    val count=shuffled.size
+    val anchor=shuffled.indexOf(current)
+    if(anchor < 0 || shuffled.toSet().size != count || shuffled.any { it !in 0 until count } ||
+        upcoming.size >= count || desired.size != upcoming.size || desired.toSet() != upcoming.toSet()) return null
+    val result=shuffled.toIntArray()
+    for(i in upcoming.indices) {
+        val slot=(anchor+1+i) % count
+        if(shuffled[slot] != upcoming[i]) return null
+        result[slot]=desired[i]
+    }
+    return result
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal fun applyMusicQueueOrder(player: Player, expected: MusicQueueSnapshot, desired: List<String>): Boolean {
+    // The activity controller cannot set ExoPlayer's shuffle permutation. The in-process
+    // service checks the draft against its live player on the same application looper.
+    if(expected.shuffled && player is MediaController) {
+        return player.isConnected && PlaybackRuntime.reorderShuffledQueue?.invoke(expected,desired) == true
+    }
     if(!expected.canEdit || musicQueueSnapshot(player) != expected) return false
     val indexByUri=expected.upcoming.associateBy { expected.entries[it].uri }
     val order=desired.map { indexByUri[it] ?: return false }
-    val moves=musicQueueMoves(expected.entries.size,expected.current,expected.upcoming,order) ?: return false
     if(order == expected.upcoming) return true
-    if(expected.shuffled) player.shuffleModeEnabled=false
+    if(expected.shuffled) {
+        if(player !is ExoPlayer) return false
+        val existing=player.shuffleOrder
+        val shuffled=buildList(existing.length) {
+            var next=existing.firstIndex
+            repeat(existing.length) {
+                add(next)
+                next=existing.getNextIndex(next)
+            }
+        }
+        val edited=editedShuffleOrder(shuffled,expected.current,expected.upcoming,order) ?: return false
+        player.setShuffleOrder(DefaultShuffleOrder(edited,Random.nextLong()))
+        return true
+    }
+    val moves=musicQueueMoves(expected.entries.size,expected.current,expected.upcoming,order) ?: return false
     moves.forEach { player.moveMediaItem(it.from,it.to) }
     return true
 }

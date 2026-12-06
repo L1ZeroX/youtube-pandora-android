@@ -55,11 +55,7 @@ internal fun MusicQueueSheet(player: Player?, transport: MusicPlayback, palette:
     fun applyOrder(expected: MusicQueueSnapshot, changed: List<String>) {
         val applied=player != null && applyMusicQueueOrder(player,expected,changed)
         snapshot=musicQueueSnapshot(player)
-        notice=when {
-            !applied -> "再生リストが変わりました。もう一度お試しください。"
-            expected.shuffled -> "シャッフルをオフにしました。"
-            else -> ""
-        }
+        notice=if(applied) "" else "再生リストが変わりました。もう一度お試しください。"
     }
     val moveItem: (String,String)->Unit = { from,to ->
         val preview=draft
