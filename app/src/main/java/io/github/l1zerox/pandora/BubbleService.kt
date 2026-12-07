@@ -421,7 +421,7 @@ private class ProgressBubble @JvmOverloads constructor(context: Context, private
     private val imageMatrix=Matrix()
     private val ring=RectF()
     private val badge=RectF()
-    private val icon=ContextCompat.getDrawable(context,R.drawable.ic_pandora)
+    private val icon=context.applicationInfo.loadIcon(context.packageManager)
     private var state=ScreenState()
     private var palette=bubblePalette()
     private var thumbnail: Bitmap? = null
@@ -467,8 +467,8 @@ private class ProgressBubble @JvmOverloads constructor(context: Context, private
         }
         if(thumbnail != null) canvas.drawCircle(center,center,size*.36f,imagePaint)
         else {
-            icon?.setBounds((size*.29f).roundToInt(),(size*.22f).roundToInt(),(size*.71f).roundToInt(),(size*.64f).roundToInt())
-            icon?.draw(canvas)
+            icon.setBounds((size*.29f).roundToInt(),(size*.22f).roundToInt(),(size*.71f).roundToInt(),(size*.64f).roundToInt())
+            icon.draw(canvas)
         }
         if(state.busy || thumbnail == null) {
             val label=if(state.paused) "Ⅱ" else fraction?.let { "${(it*100).roundToInt()}%" } ?: "DL"

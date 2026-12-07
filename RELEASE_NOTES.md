@@ -1,10 +1,7 @@
-# Youtube Pandora! Android v0.5.5
+# Youtube Pandora! Android v0.5.6
 
-[正式版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.5/YoutubePandora-Android-v0.5.5.apk)
+[正式版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.6/YoutubePandora-Android-v0.5.6.apk)
 
-- 動画の左側をダブルタップすると10秒戻り、右側をダブルタップすると10秒進みます。先頭や末尾に近いときはそこで止まります。
-- 動画を1回タップすると操作ボタンを表示・非表示にできます。映像の上にはボタンと再生バーが直接表示されます。
-- 右下の全画面ボタンで映像を広げられます。横長の動画は横画面で、縦向きの動画は縦のまま全画面で見られます。
-- 全画面は右下の終了ボタンかAndroidの戻る操作で解除できます。同じ動画の再生位置と再生・一時停止状態を引き継ぎます。
+DLバブルに旧アイコンが表示される問題を修正しました。サムネイルがないときはホーム画面と同じアプリアイコンを表示し、動画のサムネイルを取得したら中央の表示を切り替えます。
 
-正式版v0.5.4からアプリ内で差分更新できます。[検証状況](VALIDATION.md)
+正式版v0.5.5からアプリ内で差分更新できます。[検証状況](VALIDATION.md)
