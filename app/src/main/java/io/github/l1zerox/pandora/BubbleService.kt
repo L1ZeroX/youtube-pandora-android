@@ -12,6 +12,8 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.hardware.display.DisplayManager
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
@@ -33,7 +35,11 @@ import kotlinx.coroutines.flow.combine
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+internal data class PipBubblePlayback(val title: String, val artwork: Bitmap?, val elapsed: String)
+
 internal object BubbleRuntime {
+    // Read on the main thread by the existing bubble refresh while the PiP owner is visible.
+    var pipPlayback: (() -> PipBubblePlayback?)? = null
     val foreground=MutableStateFlow(false)
     val hideForUpdate=MutableStateFlow(false)
     private val visible=java.util.Collections.newSetFromMap(java.util.WeakHashMap<Activity,Boolean>())
@@ -56,6 +62,7 @@ internal object BubbleRuntime {
 class BubbleService : Service() {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private lateinit var windows: WindowManager
+    private lateinit var overlayContext: Context
     private var bubble: ProgressBubble? = null
     private var panel: ScrollView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
@@ -99,10 +106,16 @@ class BubbleService : Service() {
     private var lastState=ScreenState()
     private val positions by lazy { getSharedPreferences("bubble-window",MODE_PRIVATE) }
     override fun onBind(intent: Intent?): IBinder? = null
-    private fun dp(value: Int)=(value*resources.displayMetrics.density).roundToInt()
+    private fun dp(value: Int)=(value*overlayContext.resources.displayMetrics.density).roundToInt()
     override fun onCreate() {
         super.onCreate()
-        windows=getSystemService(WindowManager::class.java)
+        val display = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val displayContext = createDisplayContext(display)
+        overlayContext = if (Build.VERSION.SDK_INT >= 30)
+            displayContext.createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+        else displayContext
+        overlayContext.setTheme(applicationInfo.theme)
+        windows=overlayContext.getSystemService(WindowManager::class.java)
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel("bubble","バブル管理パネル",NotificationManager.IMPORTANCE_LOW))
         val open=PendingIntent.getActivity(this,20,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -120,7 +133,7 @@ class BubbleService : Service() {
                 render()
             }
         }
-        scope.launch { while(isActive) { delay(1000); render() } }
+        scope.launch { while(isActive) { delay(1000); render(); refreshWindowLayout() } }
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if(intent?.action == "CLOSE") {
@@ -135,7 +148,7 @@ class BubbleService : Service() {
         updateArtwork()
         if(BubbleRuntime.foreground.value || BubbleRuntime.hideForUpdate.value || getSystemService(KeyguardManager::class.java).isKeyguardLocked) { hide(); return }
         if(bubble == null) showBubble()
-        bubble?.update(lastState,palette,artwork)
+        updateBubble()
         updatePanel()
     }
     private fun updateArtwork() {
@@ -164,32 +177,74 @@ class BubbleService : Service() {
                 artwork=bitmap
                 panelArtwork=glass?.first; panelColor=glass?.second; refreshPanelBackground()
                 palette=bitmap?.let { bubblePalette(accentColor(it,true)) } ?: bubblePalette()
-                bubble?.update(lastState,palette,artwork); updatePanel()
+                updateBubble(); updatePanel()
             }
         }
     }
+    private fun updateBubble() {
+        val view = bubble ?: return
+        val playback = BubbleRuntime.pipPlayback?.invoke()
+        view.update(lastState, palette, if (playback != null) playback.artwork else artwork, playback)
+    }
+
     private fun bounds(): Pair<Int,Int> {
-        if(Build.VERSION.SDK_INT >= 30) return windows.currentWindowMetrics.bounds.let { it.width() to it.height() }
-        return resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+        if(Build.VERSION.SDK_INT >= 30) {
+            val metrics = windows.currentWindowMetrics
+            val insets = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            return (metrics.bounds.width() - insets.left - insets.right).coerceAtLeast(1) to
+                (metrics.bounds.height() - insets.top - insets.bottom).coerceAtLeast(1)
+        }
+        val frame = Rect()
+        bubble?.takeIf { it.isAttachedToWindow }?.getWindowVisibleDisplayFrame(frame)
+        if (!frame.isEmpty) return frame.width() to frame.height()
+        return overlayContext.resources.displayMetrics.let { it.widthPixels to it.heightPixels }
     }
     private fun params(width: Int,height: Int)=WindowManager.LayoutParams(width,height,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-        PixelFormat.TRANSLUCENT).apply { gravity=Gravity.TOP or Gravity.START }
-    private fun clamp(p: WindowManager.LayoutParams) {
-        val (width,height)=bounds()
+        PixelFormat.TRANSLUCENT).apply {
+            gravity=Gravity.TOP or Gravity.START
+            if (Build.VERSION.SDK_INT >= 30) {
+                setFitInsetsTypes(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                setFitInsetsIgnoringVisibility(true)
+            }
+        }
+    private fun clamp(p: WindowManager.LayoutParams, area: Pair<Int,Int> = bounds()) {
+        val (width,height)=area
         p.x=p.x.coerceIn(0,(width-p.width).coerceAtLeast(0))
-        p.y=p.y.coerceIn(0,(height-p.height-dp(48)).coerceAtLeast(0))
+        p.y=p.y.coerceIn(0,(height-p.height).coerceAtLeast(0))
+    }
+    private fun panelRect(area: Pair<Int,Int>, anchor: WindowManager.LayoutParams) = placeBubblePanel(
+        area.first, area.second, BubbleWindowRect(anchor.x,anchor.y,anchor.width,anchor.height), dp(340), dp(500), dp(8)
+    )
+
+    private fun refreshWindowLayout() {
+        val icon = bubble ?: return
+        val anchor = bubbleParams ?: return
+        val area = bounds()
+        val oldX = anchor.x
+        val oldY = anchor.y
+        clamp(anchor, area)
+        runCatching {
+            if (anchor.x != oldX || anchor.y != oldY) windows.updateViewLayout(icon, anchor)
+            val view = panel ?: return
+            val p = panelParams ?: return
+            val rect = panelRect(area, anchor)
+            if (p.x != rect.x || p.y != rect.y || p.width != rect.width || p.height != rect.height) {
+                p.x = rect.x; p.y = rect.y; p.width = rect.width; p.height = rect.height
+                windows.updateViewLayout(view, p)
+            }
+        }.onFailure(::failed)
     }
     private fun showBubble() {
-        val view=ProgressBubble(this) { if(panel == null) showPanel() else hidePanel() }
+        val view=ProgressBubble(overlayContext) { if(panel == null) showPanel() else hidePanel() }
         val p=params(dp(68),dp(68)).apply { x=positions.getInt("x",bounds().first-dp(76)); y=positions.getInt("y",dp(180)); clamp(this) }
         var downX=0f; var downY=0f; var oldX=0; var oldY=0; var moved=false
         view.setOnTouchListener { v,event ->
             when(event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { downX=event.rawX; downY=event.rawY; oldX=p.x; oldY=p.y; moved=false; true }
                 MotionEvent.ACTION_MOVE -> {
-                    if(abs(event.rawX-downX)+abs(event.rawY-downY) > ViewConfiguration.get(this).scaledTouchSlop) moved=true
+                    if(abs(event.rawX-downX)+abs(event.rawY-downY) > ViewConfiguration.get(overlayContext).scaledTouchSlop) moved=true
                     if(moved) {
                         hidePanel(); p.x=oldX+(event.rawX-downX).roundToInt(); p.y=oldY+(event.rawY-downY).roundToInt(); clamp(p)
                         runCatching { windows.updateViewLayout(v,p) }.onFailure(::failed)
@@ -205,8 +260,8 @@ class BubbleService : Service() {
         }
         runCatching { windows.addView(view,p); bubble=view; bubbleParams=p }.onFailure(::failed)
     }
-    private fun text(size: Float=14f)=TextView(this).apply { setTextColor(Color.WHITE); textSize=size; setPadding(0,dp(4),0,dp(4)) }
-    private fun button(label: String, register: Boolean = true, action: ()->Unit)=Button(this).apply {
+    private fun text(size: Float=14f)=TextView(overlayContext).apply { setTextColor(Color.WHITE); textSize=size; setPadding(0,dp(4),0,dp(4)) }
+    private fun button(label: String, register: Boolean = true, action: ()->Unit)=Button(overlayContext).apply {
         text=label; isAllCaps=false; textSize=13f; setOnClickListener { action() }
         if(register) panelButtons.add(this)
     }
@@ -219,20 +274,34 @@ class BubbleService : Service() {
     }
     private fun showPanel() {
         if(panel != null) return
-        val (width,height)=bounds()
-        val container=LinearLayout(this).apply {
+        val anchor=bubbleParams ?: return
+        val rect=panelRect(bounds(),anchor)
+        val container=LinearLayout(overlayContext).apply {
             orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(12),dp(16),dp(12))
         }
-        val header=LinearLayout(this)
-        header.addView(text(18f).apply { text="DL管理パネル" },LinearLayout.LayoutParams(0,-2,1f))
-        header.addView(button("閉じる") { hidePanel() })
+        val heading=text(18f).apply { text="DL管理パネル" }
+        val close=button("閉じる") { hidePanel() }
+        close.contentDescription="閉じる"
+        close.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val fullCloseWidth=close.measuredWidth
+        val header=LinearLayout(overlayContext).apply { gravity=Gravity.CENTER_VERTICAL }
+        header.addView(heading,LinearLayout.LayoutParams(0,-2,1f))
+        header.addView(close)
+        header.addOnLayoutChangeListener { _,left,_,right,_,_,_,_,_ ->
+            val compact=right-left < heading.paint.measureText(heading.text.toString()) + fullCloseWidth
+            val label=if(compact) "×" else "閉じる"
+            if(close.text.toString() != label) {
+                close.text=label
+                close.layoutParams=LinearLayout.LayoutParams(if(compact) dp(48) else -2,-2)
+            }
+        }
         container.addView(header)
         title=text(16f).also { container.addView(it) }
         phase=text().also { container.addView(it) }
-        progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).also { it.max=100; container.addView(it,LinearLayout.LayoutParams(-1,dp(12))) }
+        progress=ProgressBar(overlayContext,null,android.R.attr.progressBarStyleHorizontal).also { it.max=100; container.addView(it,LinearLayout.LayoutParams(-1,dp(12))) }
         metrics=text().also { container.addView(it) }
         container.addView(text(14f).apply { text="保存形式" })
-        val formats=LinearLayout(this)
+        val formats=LinearLayout(overlayContext)
         mp4=button("MP4 動画") { Store.downloadFormat("MP4") }
         mp3=button("MP3 音声") { Store.downloadFormat("MP3") }
         formats.addView(mp4,LinearLayout.LayoutParams(0,-2,1f)); formats.addView(mp3,LinearLayout.LayoutParams(0,-2,1f))
@@ -246,15 +315,15 @@ class BubbleService : Service() {
             runCatching { startActivity(Intent(this,MainActivity::class.java).setAction(OPEN_ARTWORK)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.onFailure(::failed)
         }.also { container.addView(it) }
-        val actions=LinearLayout(this)
+        val actions=LinearLayout(overlayContext)
         pause=button("一時停止") { command(if(Store.state.value.paused) "RESUME" else "PAUSE") }
         cancel=button("キャンセル") { command("CANCEL") }
         actions.addView(pause,LinearLayout.LayoutParams(0,-2,1f)); actions.addView(cancel,LinearLayout.LayoutParams(0,-2,1f))
         container.addView(actions)
         start=button("待機キューをダウンロード") { command("DOWNLOAD") }.also { container.addView(it) }
         queue=text().also { container.addView(it) }
-        queueRows=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }.also { container.addView(it) }
-        val pages=LinearLayout(this)
+        queueRows=LinearLayout(overlayContext).apply { orientation=LinearLayout.VERTICAL }.also { container.addView(it) }
+        val pages=LinearLayout(overlayContext)
         previousPage=button("前の8件") { queuePage--; updatePanel() }
         nextPage=button("次の8件") { queuePage++; updatePanel() }
         pages.addView(previousPage,LinearLayout.LayoutParams(0,-2,1f)); pages.addView(nextPage,LinearLayout.LayoutParams(0,-2,1f))
@@ -267,7 +336,7 @@ class BubbleService : Service() {
             runCatching { startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.onFailure(::failed)
         })
         container.addView(button("バブルを終了") { Store.preferences(Store.state.value.preferences.copy(bubble=false)); stopSelf() })
-        val view=object: ScrollView(this) {
+        val view=object: ScrollView(overlayContext) {
             private var backDispatcher: android.window.OnBackInvokedDispatcher? = null
             private var backCallback: android.window.OnBackInvokedCallback? = null
             override fun onAttachedToWindow() {
@@ -306,20 +375,15 @@ class BubbleService : Service() {
                 } else false
             }
         }
-        val p=params(minOf(dp(340),width-dp(16)).coerceAtLeast(1),minOf(dp(500),(height*.7f).roundToInt()).coerceAtLeast(1)).apply {
+        val p=params(rect.width,rect.height).apply {
             // Only the explicitly opened panel takes focus. The small bubble never does.
             flags=WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
             softInputMode=WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-            x=((bubbleParams?.x ?: 0)-width/2).coerceAtLeast(0); y=(bubbleParams?.y ?: 0)+dp(72); clamp(this)
+            x=rect.x; y=rect.y
         }
         runCatching {
             windows.addView(view,p); panel=view; panelParams=p
-            // Clamping near an edge can put the panel over the bubble. Keep the small,
-            // non-focusable window above it so a second tap and dragging remain available.
-            bubble?.let { icon -> bubbleParams?.let { position ->
-                windows.removeViewImmediate(icon); windows.addView(icon,position)
-                icon.setPanelExpanded(true)
-            } }
+            bubble?.setPanelExpanded(true)
             view.requestFocus(); updatePanel()
         }.onFailure(::failed)
     }
@@ -370,7 +434,7 @@ class BubbleService : Service() {
             savedSnapshot=saved; savedFormat=s.preferences.format
             rows.removeAllViews(); queueDeletes.clear()
             for(video in s.videos.drop(queuePage*8).take(8)) {
-                val row=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
+                val row=LinearLayout(overlayContext).apply { gravity=Gravity.CENTER_VERTICAL }
                 row.addView(text(13f).apply {
                     text="${video.status}${if(video.selected) "" else "（対象外）"}\n${video.title}"+
                         (if(video.audioInfo.isNotBlank()) "\n${video.audioInfo}" else "")+
@@ -404,14 +468,14 @@ class BubbleService : Service() {
         previousPage=null; nextPage=null; mp4=null; mp3=null; formatHint=null; artworkSettings=null; rangeSettings=null
     }
     private fun panelGlassBackground()=ArtworkGlassDrawable(panelArtwork,artworkGlassTint(panelColor),
-        resources.displayMetrics.density,strongFrost=true)
+        overlayContext.resources.displayMetrics.density,strongFrost=true)
     private fun refreshPanelBackground() { panel?.background=panelGlassBackground() }
     private fun hide() { hidePanel(); bubble?.let { runCatching { windows.removeView(it) } }; bubble=null; bubbleParams=null }
     private fun failed(error: Throwable) {
         BubbleRuntime.error.value="バブルを表示できませんでした。「他のアプリの上に表示」の許可を確認してください。"
         AppLog.error("バブル表示",error); hide(); stopSelf()
     }
-    override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); hide(); render() }
+    override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); render(); refreshWindowLayout() }
     override fun onDestroy() { scope.cancel(); hide(); stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy() }
 }
 
@@ -425,20 +489,22 @@ private class ProgressBubble @JvmOverloads constructor(context: Context, private
     private var state=ScreenState()
     private var palette=bubblePalette()
     private var thumbnail: Bitmap? = null
+    private var playback: PipBubblePlayback? = null
     private var panelExpanded=false
     init { isClickable=true; isFocusable=true; importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_YES }
-    fun update(value: ScreenState, colors: BubblePalette, bitmap: Bitmap?) {
+    fun update(value: ScreenState, colors: BubblePalette, bitmap: Bitmap?, pip: PipBubblePlayback?) {
         if(thumbnail !== bitmap) {
             thumbnail=bitmap
             imagePaint.shader=bitmap?.let { BitmapShader(it,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP) }
             positionThumbnail()
         }
-        state=value; palette=colors; updateDescription()
+        state=value; palette=colors; playback=pip; updateDescription()
         invalidate()
     }
     fun setPanelExpanded(value: Boolean) { panelExpanded=value; updateDescription() }
     private fun updateDescription() {
-        contentDescription="Pandora DL管理パネルを${if(panelExpanded) "閉じる" else "開く"}。${bubbleVideo(state)?.title.orEmpty()}。${if(state.paused) "一時停止中" else state.message}"
+        val media = playback?.let { "${it.title}。再生位置 ${it.elapsed}" } ?: bubbleVideo(state)?.title.orEmpty()
+        contentDescription="Pandora DL管理パネルを${if(panelExpanded) "閉じる" else "開く"}。$media。${if(state.paused) "一時停止中" else state.message}"
     }
     private fun positionThumbnail() {
         val bitmap=thumbnail ?: return
@@ -470,8 +536,8 @@ private class ProgressBubble @JvmOverloads constructor(context: Context, private
             icon.setBounds((size*.29f).roundToInt(),(size*.22f).roundToInt(),(size*.71f).roundToInt(),(size*.64f).roundToInt())
             icon.draw(canvas)
         }
-        if(state.busy || thumbnail == null) {
-            val label=if(state.paused) "Ⅱ" else fraction?.let { "${(it*100).roundToInt()}%" } ?: "DL"
+        if(playback != null || state.busy || thumbnail == null) {
+            val label=playback?.elapsed ?: (if(state.paused) "Ⅱ" else fraction?.let { "${(it*100).roundToInt()}%" } ?: "DL")
             paint.style=Paint.Style.FILL; paint.textAlign=Paint.Align.CENTER; paint.textSize=size*.16f
             val halfWidth=paint.measureText(label)/2+size*.055f
             badge.set(center-halfWidth,size*.64f,center+halfWidth,size*.85f)

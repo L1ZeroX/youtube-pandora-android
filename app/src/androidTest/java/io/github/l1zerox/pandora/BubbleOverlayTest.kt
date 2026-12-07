@@ -81,9 +81,13 @@ class BubbleOverlayTest {
             assertTrue("A passive bubble must not read the clipboard",Store.state.value.videos.isEmpty())
             bubble.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             waitFor { it.text?.toString() == "DL管理パネル" }
+            val closeButton=waitFor { it.contentDescription?.toString() == "閉じる" }
+            val closeRect=Rect().also(closeButton::getBoundsInScreen)
+            val bubbleRect=Rect().also(bubble::getBoundsInScreen)
+            assertFalse("The bubble must not cover Close",Rect.intersects(closeRect,bubbleRect))
             waitFor { it.text?.contains("コピーしたYouTube動画を 1 件追加") == true }
             assertEquals("AbCd_12-345",youtubeVideoId(Store.state.value.videos.single().url))
-            waitFor { it.text?.toString() == "閉じる" }.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            closeButton.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             waitFor { it.contentDescription?.startsWith("Pandora DL管理パネル") == true }.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             waitFor { it.text?.toString() == "コピーした動画は追加済みです。" }
             assertEquals(1,Store.state.value.videos.size)

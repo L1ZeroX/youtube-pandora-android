@@ -77,6 +77,16 @@ class PlayerActivity : ComponentActivity() {
     private var requestedUri: String? = null
     private var restorePosition=0L
     private var restoring=false
+    private val readPipPlayback: () -> PipBubblePlayback? = {
+        val player = controller
+        if (!inPip || !video || player?.currentMediaItem?.mediaMetadata?.extras?.getBoolean("video") != true) null
+        else PipBubblePlayback(title, artwork, durationText(player.currentPosition.coerceAtLeast(0L) / 1000.0))
+    }
+
+    private fun sharePipPlayback(visible: Boolean) {
+        if (visible) BubbleRuntime.pipPlayback = readPipPlayback
+        else if (BubbleRuntime.pipPlayback === readPipPlayback) BubbleRuntime.pipPlayback = null
+    }
     private val supportsPip get() = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     private val listener=object: Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) { updatePlayer() }
@@ -295,6 +305,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode,newConfig)
         inPip=isInPictureInPictureMode
+        sharePipPlayback(inPip)
         landscape=newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
         updateWindowMode()
         if(inPip) BubbleRuntime.leave(this)
@@ -343,9 +354,15 @@ class PlayerActivity : ComponentActivity() {
         if(supportsPip) runCatching { setPictureInPictureParams(pipParams(false)) }
         finish()
     }
-    override fun onStart() { super.onStart(); if(!isInPictureInPictureMode) BubbleRuntime.enter(this) }
+    override fun onStart() {
+        super.onStart()
+        inPip = isInPictureInPictureMode
+        sharePipPlayback(inPip)
+        if (!inPip) BubbleRuntime.enter(this)
+    }
     override fun onResume() { super.onResume(); BubbleRuntime.sync(this) }
     override fun onStop() {
+        sharePipPlayback(false)
         // A visible PiP Activity is paused, but not stopped. Closing PiP or hiding full-screen video pauses it.
         if(controller?.currentMediaItem?.mediaMetadata?.extras?.getBoolean("video") == true && !isChangingConfigurations) controller?.pause()
         super.onStop(); BubbleRuntime.leave(this)
@@ -358,6 +375,7 @@ class PlayerActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
     }
     override fun onDestroy() {
+        sharePipPlayback(false)
         artworkRequest.invalidate()
         loadJob?.cancel(); artJob?.cancel(); playerView?.player=null
         controller?.removeListener(listener)

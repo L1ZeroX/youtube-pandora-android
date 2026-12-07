@@ -286,8 +286,10 @@ class LibraryPlaybackTest {
                 assertTrue(it.enterPictureInPictureMode(PictureInPictureParams.Builder().build()))
             }
             waitFor { activity?.isInPictureInPictureMode == true && controller.isPlaying }
+            waitFor { BubbleRuntime.pipPlayback?.invoke()?.title == controller.mediaMetadata.title?.toString() &&
+                BubbleRuntime.pipPlayback?.invoke()?.elapsed == durationText(controller.currentPosition/1000.0) }
             scenario.close()
-            waitFor { !controller.playWhenReady }
+            waitFor { !controller.playWhenReady && BubbleRuntime.pipPlayback == null }
         } finally {
             scenario.close()
             instrumentation.runOnMainSync { future?.let { MediaController.releaseFuture(it) } }
