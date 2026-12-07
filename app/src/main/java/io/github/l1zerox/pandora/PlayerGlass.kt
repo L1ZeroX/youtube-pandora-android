@@ -2,7 +2,11 @@ package io.github.l1zerox.pandora
 
 import android.view.View
 import android.content.res.ColorStateList
-import android.graphics.drawable.GradientDrawable
+import android.graphics.BlendMode
+import android.graphics.BlendModeColorFilter
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.compose.ui.graphics.Color
@@ -22,18 +26,24 @@ internal fun playbackAccent(source: Color?): Color {
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun stylePlaybackControls(view: PlayerView, source: Color?) {
-    val tint=artworkGlassTint(source)
     val seekColor=playbackAccent(source)
-    // This translucent backing bounds video brightness so colored controls remain visible.
-    view.findViewById<View>(MediaUiR.id.exo_center_controls)?.background=GradientDrawable().apply {
-        setColor(0xDB000000.toInt()); cornerRadius=24*view.resources.displayMetrics.density
+    for(id in listOf(MediaUiR.id.exo_controls_background, MediaUiR.id.exo_center_controls, MediaUiR.id.exo_bottom_bar))
+        view.findViewById<View>(id)?.background = null
+    val density = view.resources.displayMetrics.density
+    if (Build.VERSION.SDK_INT >= 31) {
+        val silhouette = RenderEffect.createColorFilterEffect(BlendModeColorFilter(0xDD000000.toInt(), BlendMode.SRC_IN))
+        val shadow = RenderEffect.createBlurEffect(density * 1.6f, density * 1.6f, silhouette, Shader.TileMode.DECAL)
+        val outlined = RenderEffect.createBlendModeEffect(shadow, RenderEffect.createOffsetEffect(0f, 0f), BlendMode.SRC_OVER)
+        for (id in listOf(MediaUiR.id.exo_center_controls, MediaUiR.id.exo_basic_controls, MediaUiR.id.exo_minimal_controls))
+            view.findViewById<View>(id)?.setRenderEffect(outlined)
     }
     for(id in listOf(MediaUiR.id.exo_play_pause,MediaUiR.id.exo_prev,MediaUiR.id.exo_next))
         view.findViewById<ImageView>(id)?.imageTintList=ColorStateList.valueOf(seekColor.toArgb())
-    fun glass()=ArtworkGlassDrawable(null,tint,view.resources.displayMetrics.density)
-    view.findViewById<View>(MediaUiR.id.exo_bottom_bar)?.background=glass()
     for(id in listOf(MediaUiR.id.exo_position,MediaUiR.id.exo_duration))
-        view.findViewById<TextView>(id)?.setTextColor(android.graphics.Color.WHITE)
+        view.findViewById<TextView>(id)?.apply {
+            setTextColor(android.graphics.Color.WHITE)
+            setShadowLayer(2f * density, 0f, density, android.graphics.Color.BLACK)
+        }
     view.findViewById<DefaultTimeBar>(MediaUiR.id.exo_progress)?.apply {
         background=null
         setPlayedColor(seekColor.toArgb())

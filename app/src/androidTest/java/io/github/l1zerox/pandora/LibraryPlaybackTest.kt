@@ -247,6 +247,41 @@ class LibraryPlaybackTest {
             waitFor { activity?.let { ViewCompat.getRootWindowInsets(it.window.decorView)?.isVisible(WindowInsetsCompat.Type.statusBars()) == false } == true }
             scenario.onActivity { it.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
             waitFor { activity?.resources?.configuration?.orientation == Configuration.ORIENTATION_PORTRAIT && activity?.videoFullscreen == false && controller.isPlaying }
+            scenario.onActivity { controller.pause(); controller.seekTo(12_000) }
+            waitFor { !controller.playWhenReady && controller.currentPosition == 12_000L }
+            fun doubleTapAt(fraction: Float) {
+                repeat(2) { index ->
+                    scenario.onActivity {
+                        val view = it.findViewById<VideoPlayerView>(R.id.video_player)
+                        val now = SystemClock.uptimeMillis()
+                        for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                            val event = android.view.MotionEvent.obtain(now,now,action,view.width*fraction,view.height*.24f,0)
+                            try { view.dispatchTouchEvent(event) } finally { event.recycle() }
+                        }
+                    }
+                    if (index == 0) SystemClock.sleep(85)
+                }
+            }
+            doubleTapAt(.85f)
+            waitFor { controller.currentPosition == 22_000L && !controller.playWhenReady }
+            doubleTapAt(.15f)
+            waitFor { controller.currentPosition == 12_000L && !controller.playWhenReady }
+            fun tapFullscreen() = scenario.onActivity {
+                val view = it.findViewById<VideoPlayerView>(R.id.video_player)
+                view.showController()
+                view.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_fullscreen).performClick()
+            }
+            tapFullscreen()
+            waitFor { activity?.videoFullscreen == true && activity?.resources?.configuration?.orientation == Configuration.ORIENTATION_LANDSCAPE }
+            tapFullscreen()
+            waitFor { activity?.videoFullscreen == false && activity?.resources?.configuration?.orientation == Configuration.ORIENTATION_PORTRAIT }
+            tapFullscreen()
+            waitFor { activity?.videoFullscreen == true }
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            waitFor { activity?.videoFullscreen == false && activity?.isFinishing == false && !controller.playWhenReady &&
+                controller.currentMediaItem?.mediaId == uri.toString() && controller.currentPosition == 12_000L }
+            scenario.onActivity { controller.play() }
+            waitFor { controller.isPlaying }
             scenario.onActivity {
                 assertTrue(it.enterPictureInPictureMode(PictureInPictureParams.Builder().build()))
             }

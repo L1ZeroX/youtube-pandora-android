@@ -34,7 +34,7 @@ class ArtworkGlassRenderTest {
         } finally { source.recycle(); blurred.recycle() }
     }
     @androidx.annotation.OptIn(UnstableApi::class)
-    @Test fun media3TimeLabelsKeepGlassAndSeekBarHasNoBackground() {
+    @Test fun videoControlsAndSeekBarStayTransparentAcrossArtworkChanges() {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val view=PlayerView(instrumentation.targetContext)
@@ -42,14 +42,9 @@ class ArtworkGlassRenderTest {
             assertEquals(playbackAccent(Color.Blue).toArgb(),view.findViewById<ImageView>(MediaUiR.id.exo_play_pause).imageTintList!!.defaultColor)
             stylePlaybackControls(view,Color.Red)
             assertEquals(playbackAccent(Color.Red).toArgb(),view.findViewById<ImageView>(MediaUiR.id.exo_play_pause).imageTintList!!.defaultColor)
-            assertTrue(view.findViewById<View>(MediaUiR.id.exo_bottom_bar).background is ArtworkGlassDrawable)
+            for(id in listOf(MediaUiR.id.exo_controls_background,MediaUiR.id.exo_center_controls,MediaUiR.id.exo_bottom_bar))
+                assertNull(view.findViewById<View>(id).background)
             assertNull(view.findViewById<DefaultTimeBar>(MediaUiR.id.exo_progress).background)
-            val image=Bitmap.createBitmap(200,48,Bitmap.Config.ARGB_8888)
-            try {
-                val background=view.findViewById<View>(MediaUiR.id.exo_bottom_bar).background
-                background.setBounds(0,0,200,48); background.draw(Canvas(image))
-                assertEquals("Playback controls must use a uniform color without artwork texture",image.getPixel(60,24),image.getPixel(140,24))
-            } finally { image.recycle() }
             for(id in listOf(MediaUiR.id.exo_position,MediaUiR.id.exo_duration))
                 assertEquals(android.graphics.Color.WHITE,view.findViewById<TextView>(id).currentTextColor)
         }

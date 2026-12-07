@@ -1,16 +1,10 @@
-# Youtube Pandora! Android v0.5.4
+# Youtube Pandora! Android v0.5.5
 
-[正式版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.4/YoutubePandora-Android-v0.5.4.apk)
+[正式版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.5/YoutubePandora-Android-v0.5.5.apk)
 
-音楽再生画面の **「⋮ → ボタンのエフェクト（実験）」** で、前の曲・再生／一時停止・次の曲の質感を選べます。3つのボタンはジャケットの色に合わせて、同じタイミングで動きます。
+- 動画の左側をダブルタップすると10秒戻り、右側をダブルタップすると10秒進みます。先頭や末尾に近いときはそこで止まります。
+- 動画を1回タップすると操作ボタンを表示・非表示にできます。映像の上にはボタンと再生バーが直接表示されます。
+- 右下の全画面ボタンで映像を広げられます。横長の動画は横画面で、縦向きの動画は縦のまま全画面で見られます。
+- 全画面は右下の終了ボタンかAndroidの戻る操作で解除できます。同じ動画の再生位置と再生・一時停止状態を引き継ぎます。
 
-- **オーロラ**　半透明の光の帯が前後に揺れ、レンズの下で色が重なります。
-- **光のリング**　金属の縁を細い反射光が巡ります。
-- **プリズム**　斜めの光がカットガラスの面ごとに少しずれて通ります。
-- **ベースパルス**　低音に合わせてスピーカーの振動板が押し出され、ゆっくり戻ります。
-
-前回選んだエフェクトを引き継ぎます。初期設定は「オフ（単色）」です。
-
-[4つの動きをGIFで比較](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.4/music-button-materials.gif)。アプリのボタンを描画したサンプルです。ベースパルスには一定間隔のテスト信号を使いました。
-
-正式版v0.5.3からアプリ内で差分更新できます。[検証状況](VALIDATION.md)
+正式版v0.5.4からアプリ内で差分更新できます。[検証状況](VALIDATION.md)

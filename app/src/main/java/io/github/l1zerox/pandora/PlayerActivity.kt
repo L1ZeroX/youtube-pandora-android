@@ -3,6 +3,7 @@ package io.github.l1zerox.pandora
 import android.app.PictureInPictureParams
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Rect
@@ -66,8 +67,10 @@ class PlayerActivity : ComponentActivity() {
     private var video by mutableStateOf(false)
     private var inPip by mutableStateOf(false)
     private var landscape by mutableStateOf(false)
+    private var fullscreenOverride by mutableStateOf<Boolean?>(null)
+    private var previousOrientation: Int? = null
     private var appliedFullscreen: Boolean? = null
-    internal val videoFullscreen get() = video && landscape && !inPip
+    internal val videoFullscreen get() = video && (fullscreenOverride ?: landscape) && !inPip
     private var error by mutableStateOf("")
     private var connected by mutableStateOf(false)
     private var shuffleBusy by mutableStateOf(false)
@@ -83,13 +86,17 @@ class PlayerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         landscape=resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        fullscreenOverride=savedInstanceState?.takeIf { it.containsKey("fullscreen") }?.getBoolean("fullscreen")
+        previousOrientation=savedInstanceState?.takeIf { it.containsKey("previousOrientation") }?.getInt("previousOrientation")
         WindowCompat.getInsetsController(window,window.decorView).apply {
             isAppearanceLightStatusBars=false; isAppearanceLightNavigationBars=false
         }
         requestedUri=savedInstanceState?.getString("uri") ?: intent.getStringExtra("uri")
         restorePosition=savedInstanceState?.getLong("position") ?: 0
         restoring=savedInstanceState != null
-        onBackPressedDispatcher.addCallback(this) { closePlayerScreen() }
+        onBackPressedDispatcher.addCallback(this) {
+            if(videoFullscreen) setVideoFullscreen(false) else closePlayerScreen()
+        }
         setContent {
             MaterialTheme(colorScheme=darkColorScheme()) {
                 UpdatePrompt(allowed=!inPip && !videoFullscreen && error.isBlank())
@@ -122,11 +129,12 @@ class PlayerActivity : ComponentActivity() {
                     if(videoFullscreen && error.isNotBlank())
                         Text(error,Modifier.padding(16.dp),color=MaterialTheme.colorScheme.error)
                     AndroidView(factory={ context ->
-                        PlayerView(context).also { view ->
+                        (android.view.View.inflate(context,R.layout.video_player,null) as VideoPlayerView).also { view ->
                             view.player=controller
                             view.resizeMode=AspectRatioFrameLayout.RESIZE_MODE_FIT
                             view.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                             view.setShowNextButton(true); view.setShowPreviousButton(true)
+                            view.setFullscreenButtonClickListener(::setVideoFullscreen)
                             stylePlaybackControls(view,artworkColor)
                             view.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ -> updatePip() }
                             playerView=view
@@ -138,7 +146,10 @@ class PlayerActivity : ComponentActivity() {
                         view.player=controller
                         view.keepScreenOn=video && controller?.isPlaying == true
                         view.useController=!inPip
-                        if(inPip) view.hideController()
+                        if(inPip) {
+                            view.hideController()
+                            view.clearSeekFeedback()
+                        } else view.setFullscreenButtonState(videoFullscreen)
                     })
                 }
                 }
@@ -230,6 +241,10 @@ class PlayerActivity : ComponentActivity() {
         val item=player.currentMediaItem
         val entry=item?.artworkEntry() ?: LibraryEntry("","","audio/mpeg")
         title=entry.title.ifBlank { player.mediaMetadata.title?.toString() ?: "プレーヤー" }
+        if (!entry.video && (video || item != null)) {
+            fullscreenOverride = null
+            releaseVideoOrientation()
+        }
         video=entry.video
         updateWindowMode()
         error=player.playerError?.let { "再生できません。ファイルの場所・アクセス権、対応形式を確認してください。" }.orEmpty()
@@ -288,8 +303,28 @@ class PlayerActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         landscape=newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (!landscape && !inPip && !isInPictureInPictureMode && fullscreenOverride == false) fullscreenOverride = null
         updateWindowMode()
     }
+    private fun setVideoFullscreen(enabled: Boolean) {
+        // Media3 also calls this listener when we sync its icon after a rotation.
+        if (!video || inPip || enabled == videoFullscreen) return
+        fullscreenOverride = if (enabled || landscape) enabled else null
+        if (enabled) {
+            val size = controller?.videoSize
+            if (!landscape && !isInMultiWindowMode && size != null && size.width * size.pixelWidthHeightRatio > size.height) {
+                previousOrientation = requestedOrientation
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+        } else releaseVideoOrientation()
+        updateWindowMode()
+    }
+
+    private fun releaseVideoOrientation() {
+        previousOrientation?.let { requestedOrientation = it }
+        previousOrientation = null
+    }
+
     private fun updateWindowMode(force: Boolean = false) {
         if(inPip) { appliedFullscreen=null; return }
         val fullscreen=videoFullscreen
@@ -316,6 +351,8 @@ class PlayerActivity : ComponentActivity() {
         super.onStop(); BubbleRuntime.leave(this)
     }
     override fun onSaveInstanceState(outState: Bundle) {
+        fullscreenOverride?.let { outState.putBoolean("fullscreen", it) }
+        previousOrientation?.let { outState.putInt("previousOrientation", it) }
         outState.putString("uri",controller?.currentMediaItem?.mediaId ?: requestedUri)
         outState.putLong("position",controller?.currentPosition ?: 0)
         super.onSaveInstanceState(outState)
