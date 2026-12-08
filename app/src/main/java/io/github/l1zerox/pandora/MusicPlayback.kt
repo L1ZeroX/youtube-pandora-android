@@ -85,7 +85,12 @@ internal fun rememberMusicPlayback(player: Player?): MusicPlayback {
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player,transport,lifecycle) {
         val listener=object: Player.Listener {
-            override fun onEvents(player: Player, events: Player.Events) { transport.refresh(queueChanged=true) }
+            override fun onEvents(player: Player, events: Player.Events) {
+                val queueChanged = events.containsAny(
+                    Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_METADATA_CHANGED, Player.EVENT_AVAILABLE_COMMANDS_CHANGED
+                )
+                transport.refresh(queueChanged)
+            }
         }
         var attached=false
         fun attach() { if(!attached) { player?.addListener(listener); attached=true; transport.refresh(queueChanged=true) } }
@@ -98,9 +103,10 @@ internal fun rememberMusicPlayback(player: Player?): MusicPlayback {
         if(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) attach()
         onDispose { detach(); lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(transport,lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while(true) { transport.refresh(); delay(250) }
+    val advancing by remember(transport) { derivedStateOf { transport.state.advancing } }
+    LaunchedEffect(transport,lifecycle,advancing) {
+        if (advancing) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while(true) { delay(250); transport.refresh() }
         }
     }
     return transport

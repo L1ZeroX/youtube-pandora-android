@@ -118,8 +118,9 @@ internal fun rememberLibraryPlayback(): LibraryPlayback {
         if(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) playback.connect()
         onDispose { lifecycle.removeObserver(observer); playback.disconnect() }
     }
-    LaunchedEffect(playback.controller) {
-        if(playback.controller != null) while(true) { playback.refresh(); delay(250) }
+    val advancing by remember(playback) { derivedStateOf { playback.panel.advancing } }
+    LaunchedEffect(playback,advancing) {
+        if (advancing) while(true) { delay(250); playback.refresh() }
     }
     return playback
 }

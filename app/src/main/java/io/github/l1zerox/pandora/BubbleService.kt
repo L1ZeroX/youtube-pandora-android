@@ -93,6 +93,9 @@ class BubbleService : Service() {
     private var rangeSettings: Button? = null
     private var panelColor: androidx.compose.ui.graphics.Color? = null
     private val panelButtons=mutableListOf<Button>()
+    private val buttonTextColors = ColorStateList(
+        arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf()), intArrayOf(Color.WHITE, 0xFFBBBBBB.toInt())
+    )
     private var palette=bubblePalette()
     private var artwork: Bitmap? = null
     private var artworkUrl=""
@@ -128,12 +131,12 @@ class BubbleService : Service() {
             else startForeground(202,notice)
         } catch(e: Exception) { failed(e); return }
         scope.launch {
-            combine(Store.state,BubbleRuntime.foreground,BubbleRuntime.hideForUpdate) { state,_,_ -> state }.collect { state ->
+            combine(Store.state,BubbleRuntime.foreground,BubbleRuntime.hideForUpdate,SavedDownloads.state) { state,_,_,_ -> state }.collect { state ->
                 lastState=state
                 render()
             }
         }
-        scope.launch { while(isActive) { delay(1000); render(); refreshWindowLayout() } }
+        scope.launch { while(isActive) { delay(1000); render(refreshContent = false); refreshWindowLayout() } }
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if(intent?.action == "CLOSE") {
@@ -141,15 +144,18 @@ class BubbleService : Service() {
         } else render()
         return START_NOT_STICKY
     }
-    private fun render() {
+    private fun render(refreshContent: Boolean = true) {
         if(!Store.state.value.preferences.bubble || !Settings.canDrawOverlays(this)) {
             hide(); stopSelf(); return
         }
-        updateArtwork()
-        if(BubbleRuntime.foreground.value || BubbleRuntime.hideForUpdate.value || getSystemService(KeyguardManager::class.java).isKeyguardLocked) { hide(); return }
+        if (refreshContent) updateArtwork()
+        if(BubbleRuntime.foreground.value || BubbleRuntime.hideForUpdate.value || getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+            if (bubble != null || panel != null) hide()
+            return
+        }
         if(bubble == null) showBubble()
         updateBubble()
-        updatePanel()
+        if (refreshContent) updatePanel()
     }
     private fun updateArtwork() {
         val video=bubbleVideo(lastState)
@@ -394,7 +400,7 @@ class BubbleService : Service() {
         title?.text=bubbleVideo(s)?.title ?: "待機キュー ${s.videos.count { it.selected && it.status != "完了" }} 件"
         val accent=palette.accent.toArgb()
         val buttonTints=ColorStateList(arrayOf(intArrayOf(android.R.attr.state_enabled),intArrayOf()),intArrayOf(accent,palette.track.toArgb()))
-        (panelButtons+queueDeletes).forEach { it.backgroundTintList=buttonTints; it.setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_enabled),intArrayOf()),intArrayOf(Color.WHITE,0xFFBBBBBB.toInt()))) }
+        (panelButtons+queueDeletes).forEach { it.backgroundTintList=buttonTints; it.setTextColor(buttonTextColors) }
         mp4?.text=if(s.preferences.format == "MP4") "✓ MP4 動画" else "MP4 動画"
         mp3?.text=if(s.preferences.format == "MP3") "✓ MP3 音声" else "MP3 音声"
         mp4?.isEnabled=!s.busy; mp3?.isEnabled=!s.busy
@@ -493,6 +499,7 @@ private class ProgressBubble @JvmOverloads constructor(context: Context, private
     private var panelExpanded=false
     init { isClickable=true; isFocusable=true; importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_YES }
     fun update(value: ScreenState, colors: BubblePalette, bitmap: Bitmap?, pip: PipBubblePlayback?) {
+        if (state === value && palette == colors && thumbnail === bitmap && playback == pip) return
         if(thumbnail !== bitmap) {
             thumbnail=bitmap
             imagePaint.shader=bitmap?.let { BitmapShader(it,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP) }
