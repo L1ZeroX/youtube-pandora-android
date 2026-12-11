@@ -1,5 +1,6 @@
 package io.github.l1zerox.pandora
 
+import com.yausername.youtubedl_android.YoutubeDLRequest
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -48,24 +49,48 @@ class SaveRangeTest {
         }
         assertNull(resolveSaveRange(SaveRange(false,30,90),10.0))
     }
-    @Test fun seeksTheSourceAndLimitsOutputWithoutSeekingTheAlbumArt() {
+    private fun transferOptions(range: ResolvedSaveRange?, format: String = "MP4") =
+        YoutubeDLRequest("https://example.com/video").apply { addTransferOptions(range, format) }.buildCommand().dropLast(1)
+
+    @Test fun seeksRemoteInputsOnceAndLimitsOutputWithoutSeekingTheClipOrAlbumArt() {
         val range=resolveSaveRange(SaveRange(true,30,90),100.0)!!
-        val input=conversionInputArgs("source.mp4",range)
+        val options=transferOptions(range,"MP3")
+        assertEquals("*30-90.000000",options[options.indexOf("--download-sections")+1])
+        assertTrue(options.contains("--force-keyframes-at-cuts"))
+        assertTrue(options.any { it.startsWith("ffmpeg_o:-vn ") })
+        val input=conversionInputArgs("source.mp4")
         val args=input+mp3EncodingArgs("192kbps","cover.jpg")+range.outputArgs()+"output.mp3"
-        assertTrue(args.indexOf("-ss") < args.indexOf("-i"))
-        assertEquals("30.000000",args[args.indexOf("-ss")+1])
         assertTrue(args.indexOf("-t") > args.indexOf("cover.jpg"))
         assertEquals("60.000000",args[args.indexOf("-t")+1])
-        assertEquals(1,args.count { it == "-ss" })
+        assertFalse(args.contains("-ss"))
         assertEquals(listOf("-map_chapters","-1"),ResolvedSaveRange(30.0,null).outputArgs())
-        assertFalse(conversionInputArgs("source.mp4").contains("-ss"))
-        assertEquals(emptyList<String>(),ResolvedSaveRange(0.0,30.0).inputArgs())
+    }
+    @Test fun wholeDownloadResumesAndPartialDownloadsUseAbsoluteEndOrInfinity() {
+        assertEquals(listOf("--continue"),transferOptions(null))
+        assertTrue(transferOptions(ResolvedSaveRange(0.0,30.0)).contains("*0-30.000000"))
+        val open=transferOptions(resolveSaveRange(SaveRange(true,65),null))
+        assertTrue(open.contains("*65-inf"))
+        assertFalse(open.contains("--continue"))
+        assertTrue(open.contains("--force-overwrites"))
+        assertTrue(open.any { it.startsWith("ffmpeg_i:") && it.contains("-seekable 1") })
+        assertEquals(2,open.count { it=="--downloader-args" })
+        assertTrue(open.any { it.startsWith("ffmpeg_o:") && it.contains("libx264") })
+        assertEquals("*65-74.250000",resolveSaveRange(SaveRange(true,65,120),74.25)!!.section())
+    }
+    @Test fun unsupportedSectionReportsFailureInsteadOfSuggestingAFullTransfer() {
+        val error=Exception("ERROR: This format cannot be partially downloaded. Aborting")
+        assertTrue(downloadFailureMessage("https://example.com/video",error).contains("範囲指定に対応していません"))
+        val ignoredRange=Exception("Unexpected offset: expected 56789, got 0")
+        assertTrue(downloadFailureMessage("https://example.com/video",ignoredRange,true).contains("範囲指定に対応していません"))
+        val truncated=Exception("stream 1, offset 0xf26de0: partial file")
+        assertTrue(downloadFailureMessage("https://example.com/video",truncated,true).contains("指定区間"))
+        assertEquals(truncated.message,downloadFailureMessage("https://example.com/video",truncated))
     }
     @Test fun argumentsUseDecimalPointInEveryLocale() {
         val old=Locale.getDefault()
         try {
             Locale.setDefault(Locale.GERMANY)
-            assertEquals("12.500000",ResolvedSaveRange(12.5,12.5).inputArgs()[1])
+            assertEquals("*12-24.500000",ResolvedSaveRange(12.0,12.5).section())
             assertEquals("12.500000",ResolvedSaveRange(12.5,12.5).outputArgs()[1])
             assertEquals("1:02:15",saveTimeText(3735))
         } finally { Locale.setDefault(old) }

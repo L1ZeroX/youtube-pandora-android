@@ -1,5 +1,6 @@
 package io.github.l1zerox.pandora
 
+import com.yausername.youtubedl_android.YoutubeDLRequest
 import org.json.JSONObject
 import java.util.Locale
 
@@ -45,9 +46,32 @@ internal fun readSaveRange(json: JSONObject?): SaveRange = if(json == null) Save
 }.getOrDefault(SaveRange())
 
 internal data class ResolvedSaveRange(val start: Double, val duration: Double?) {
-    fun inputArgs()=if(start > 0) listOf("-ss",String.format(Locale.US,"%.6f",start)) else emptyList()
+    fun section(): String {
+        val end = duration?.let { String.format(Locale.US, "%.6f", start + it) } ?: "inf"
+        return "*${start.toLong()}-$end"
+    }
     fun outputArgs()=(duration?.let { listOf("-t",String.format(Locale.US,"%.6f",it)) } ?: emptyList()) + listOf("-map_chapters","-1")
     fun fileSuffix()=" [clip_${durationText(start).replace(':','-')}-${duration?.let { durationText(start+it).replace(':','-') } ?: "end"}]"
+}
+
+internal fun YoutubeDLRequest.addTransferOptions(range: ResolvedSaveRange?, format: String) {
+    if (range == null) {
+        addOption("--continue")
+        return
+    }
+    // FFmpeg seeks each remote input, including separate video and audio streams.
+    // Decode from the preceding keyframe so the first saved frame is the requested one.
+    addOption("--download-sections", range.section())
+    addOption("--force-keyframes-at-cuts")
+    addOption("--force-overwrites")
+    addOption("--fixup", "never")
+    // Require a remote seek instead of decoding from the beginning on non-seekable HTTP responses.
+    if (range.start > 0) addOption("--downloader-args", "ffmpeg_i:-seekable 1 -threads 1")
+    val video = if (format == "MP3") listOf("-vn") else videoEncodingArgs(false, "元のまま")
+    // Keep audio lossless until the final AAC/MP3 encode. FFprobe detects the container by content.
+    val output = video + listOf("-c:a", "flac", "-f", "matroska", "-map_chapters", "-1",
+        "-xerror", "-progress", "pipe:1", "-nostats", "-loglevel", "error")
+    addOption("--downloader-args", "ffmpeg_o:" + output.joinToString(" "))
 }
 
 internal fun resolveSaveRange(range: SaveRange, sourceDuration: Double?): ResolvedSaveRange? {

@@ -85,6 +85,11 @@ internal fun <T> withYoutubeRecovery(url: String, check: ()->Unit, recover: ()->
     }
 }
 
-internal fun downloadFailureMessage(url: String, error: Throwable): String =
-    if(youtubeForbidden(url,error)) "YouTubeに動画データの取得を拒否されました（403）。環境設定の「yt-dlpを更新」後に再試行してください。続く場合はログと動画URLを確認してください。\n${cleanLog(error.message.orEmpty(),1200)}"
+internal fun downloadFailureMessage(url: String, error: Throwable, section: Boolean = false): String =
+    if(error.message.orEmpty().contains("This format cannot be partially downloaded",ignoreCase=true) ||
+        section && error.message.orEmpty().contains("Unexpected offset: expected",ignoreCase=true))
+        "この配信形式は範囲指定に対応していません。画質を変更して再試行してください。"
+    else if(youtubeForbidden(url,error)) "YouTubeに動画データの取得を拒否されました（403）。環境設定の「yt-dlpを更新」後に再試行してください。続く場合はログと動画URLを確認してください。\n${cleanLog(error.message.orEmpty(),1200)}"
+    else if(section && error.message.orEmpty().contains("partial file",ignoreCase=true))
+        "指定区間の読み込みに失敗しました。配信元が途中からの取得に対応していない可能性があります。"
     else (error.message ?: "保存できませんでした。").takeLast(2000)

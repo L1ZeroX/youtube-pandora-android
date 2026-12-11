@@ -93,7 +93,7 @@ internal fun SaveRangeDialog(initial: SaveRange, editable: Boolean, onApply: (Sa
                     placeholder={Text("空欄で最後まで")},singleLine=true,enabled=editable,modifier=Modifier.fillMaxWidth(),
                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Ascii))
                 Text("例: 30、1:30、1:02:15。終了は動画の長さまでに調整します。",fontSize=12.sp)
-                Text("選択した動画・音楽に同じ範囲を適用します。取得後に切り出すため、ダウンロード量は減りません。",fontSize=12.sp)
+                Text("選択した動画・音楽の指定区間を直接取得します。配信形式によっては前後のデータも読み込みます。",fontSize=12.sp)
             } else Text("動画・音楽を全体で保存します。")
             if(error.isNotEmpty()) Text(error,color=MaterialTheme.colorScheme.error,fontSize=13.sp)
             if(!editable && !resolving) Text("ダウンロード・一時停止中は変更できません。",fontSize=12.sp)

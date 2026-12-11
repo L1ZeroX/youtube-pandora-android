@@ -56,7 +56,7 @@ class Engine(private val context: Context, private val progress: (String, Float?
         addOption("--no-colors"); addOption("--newline"); addOption("--no-mtime")
         addOption("--match-filter", "!is_live & !is_upcoming")
     }
-    private fun execute(request: YoutubeDLRequest, onAudio: ((String)->Unit)? = null): String {
+    private fun execute(request: YoutubeDLRequest, onAudio: ((String)->Unit)? = null, range: ResolvedSaveRange? = null): String {
         check()
         val lateStopHandled=AtomicBoolean(false)
         return YoutubeDL.execute(request, id) { percent, eta, line ->
@@ -67,6 +67,14 @@ class Engine(private val context: Context, private val progress: (String, Float?
             }
             if(line.trimStart().startsWith(AUDIO_SELECTION_PREFIX) || line.startsWith(AUDIO_FILE_PREFIX)) { onAudio?.invoke(line); return@execute }
             if(line.trimStart().startsWith("{")) return@execute
+            if (range != null && '=' in line && line.substringBefore('=').all { it.isLetterOrDigit() || it == '_' }) {
+                if (line.startsWith("out_time_us=")) {
+                    val seconds = line.substringAfter('=').toDoubleOrNull()?.div(1e6) ?: return@execute
+                    val fraction = range.duration?.let { (seconds / it).toFloat().coerceIn(0f, 1f) }
+                    progress("ダウンロード中", fraction, "指定範囲を取得中 · ${durationText(seconds.coerceAtLeast(0.0))}")
+                }
+                return@execute
+            }
             transferProgress(line)?.let { progress("ダウンロード中",it.fraction,line); return@execute }
             val phase = if(line.contains("[download]")) "ダウンロード中" else if(line.contains("[Merger]") || line.contains("[ExtractAudio]")) "変換中" else "情報を確認中"
             progress(phase, percent.takeIf { it >= 0 }?.coerceIn(0f,100f)?.div(100f),
@@ -105,7 +113,8 @@ class Engine(private val context: Context, private val progress: (String, Float?
     }
     fun download(video: Video, preferences: Preferences, workspace: File? = null): String {
         // Reject a known out-of-bounds start before spending time downloading the source.
-        resolveSaveRange(preferences.saveRange,video.duration)
+        val range=resolveSaveRange(preferences.saveRange,video.duration)
+        if(range != null) AppLog.info("保存範囲","指定区間を直接取得 / ${preferences.saveRange.summary()}")
         val folder=preferences.saveFolders.forFormat(preferences.format)
         if(folder != null) requireSaveFolder(context,folder)
         val work = (workspace ?: File(context.cacheDir, "download-${UUID.randomUUID()}")).apply { mkdirs() }
@@ -131,12 +140,12 @@ class Engine(private val context: Context, private val progress: (String, Float?
                 addOption("-S", "res,fps,vcodec:h264,acodec:aac")
                 addOption("-o", File(work,if(preferences.preferJapaneseAudio) AUDIO_OUTPUT_NAME else "source.%(ext)s").absolutePath)
                 addOption("--merge-output-format", "mkv")
-                addOption("--continue")
+                addTransferOptions(range, preferences.format)
                 // Observe the chosen audio even with priority off; observation never changes -f.
                 addAudioSelectionOptions()
                 addOption("--progress-template","download:PANDORA_PROGRESS|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s")
             }
-            execute(req,::reportAudio)
+            execute(req,::reportAudio,range)
             }
             if(preferences.preferJapaneseAudio && selectedAudio == null) {
                 val label="音声の言語を判別できず、通常の取得結果を使用"
@@ -144,7 +153,7 @@ class Engine(private val context: Context, private val progress: (String, Float?
                 AppLog.info("音声の選択",label)
             }
             AppLog.info("ダウンロード","取得完了、動画の解析へ")
-            val source = (if(preferences.preferJapaneseAudio) selectedSource?.takeIf { it.isFile } else
+            val source = (if(preferences.preferJapaneseAudio || range != null) selectedSource?.takeIf { it.isFile } else
                 work.listFiles()!!.firstOrNull { it.name.matches(Regex("source\\.[a-zA-Z0-9]+")) && it.extension !in listOf("part","ytdl","json") })
                 ?: error("保存する動画ファイルがありません。")
             check()
@@ -155,17 +164,16 @@ class Engine(private val context: Context, private val progress: (String, Float?
             val audio = list.firstOrNull { it.optString("codec_type") == "audio" }
             val duration = parsedDuration(metadata.optJSONObject("format")?.optString("duration"))
                 ?: parsedDuration(audio?.optString("duration")) ?: parsedDuration(visual?.optString("duration"))
-                ?: positiveDuration(video.duration) ?: 0.0
-            if(duration > 0) {
+                ?: (if (range == null) positiveDuration(video.duration) else range.duration) ?: 0.0
+            if(range == null && duration > 0) {
                 Store.edit(video.key) { if(mediaIdentity(it.url) == mediaIdentity(video.url)) it.copy(duration=duration) else it }
                 Store.save()
             }
             val output = File(work, "output.${preferences.format.lowercase()}")
             AppLog.info("動画解析","映像=${visual?.optString("codec_name")} / ${visual?.optInt("width")}x${visual?.optInt("height")} / fps=${visual?.optString("avg_frame_rate")} (nominal=${visual?.optString("r_frame_rate")}) / 音声=${audio?.optString("codec_name")} / 時間=$duration 秒")
-            val range=resolveSaveRange(preferences.saveRange,duration)
-            val outputDuration=range?.duration ?: if(range == null) duration else 0.0
-            if(range != null) AppLog.info("保存範囲",preferences.saveRange.summary())
-            val args = conversionInputArgs(source.absolutePath,range).toMutableList()
+            val outputDuration=range?.duration ?: duration
+            // The section already starts at zero. Only cap the output duration during conversion.
+            val args = conversionInputArgs(source.absolutePath).toMutableList()
             var interpolating = false
             var attachedCover = false
             if(preferences.format == "MP3") {
@@ -185,7 +193,7 @@ class Engine(private val context: Context, private val progress: (String, Float?
                     require(runNative("libffmpeg.so",listOf("-hide_banner","-filters")).contains("minterpolate")) { "この端末のFFmpegはフレーム補間に対応していません。" }
                     AppLog.info("フレーム補間","中間フレームを生成して60fpsにします（CPU）。")
                 }
-                val copy = range == null && canCopyVideo(visual.optString("codec_name"),visual.optString("pix_fmt"),preferences.fps,
+                val copy = canCopyVideo(visual.optString("codec_name"),visual.optString("pix_fmt"),preferences.fps,
                     visual.optString("avg_frame_rate"),visual.optString("r_frame_rate"))
                 AppLog.info("変換方式",if(copy) "映像を再圧縮せずMP4へ保存" else "CPU変換 / 入力1スレッド・フィルター1・映像出力2 / ${preferences.fps}")
                 args += listOf("-map","0:v:0","-map","0:a:0?") + videoEncodingArgs(copy,preferences.fps,motionFilter)

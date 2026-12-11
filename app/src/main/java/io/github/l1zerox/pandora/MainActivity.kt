@@ -257,7 +257,7 @@ fun PandoraScreen(artworkRequested: Boolean = false, onArtworkClosed: ()->Unit =
                                 }
                                 OutlinedButton(enabled=!s.busy,onClick={saveFoldersDialog=true}) { Text("変更") }
                             }
-                            Text(if(p.saveRange.enabled) "範囲保存では取得後に映像・音声を変換します。ダウンロード量は減りません。"
+                            Text(if(p.saveRange.enabled) "指定した区間を直接取得します。配信形式によっては前後のデータも読み込みます。"
                                 else "互換性のある映像は再圧縮せず保存します。フレーム補間はCPUで中間の動きを生成するため時間がかかります。",fontSize=11.sp,color=colors.onSurfaceVariant)
                         }
                     }
