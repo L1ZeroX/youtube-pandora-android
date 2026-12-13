@@ -18,6 +18,29 @@ import org.junit.Test
 
 class SaveRangeSliderTest {
     @get:Rule val screen=createComposeRule()
+    @Test fun tapAndOffCenterDragUseTrackCoordinatesInBothDirections() {
+        var value by mutableStateOf(SaveRangeBarSelection(10,50))
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        screen.setContent { CompositionLocalProvider(LocalLayoutDirection provides direction) { MaterialTheme {
+            Column(Modifier.width(320.dp)) { SaveRangeSlider(value,60,true) { value=it } }
+        } } }
+        for(layout in listOf(LayoutDirection.Ltr,LayoutDirection.Rtl)) {
+            screen.runOnIdle { direction=layout; value=SaveRangeBarSelection(10,50) }
+            val slider=screen.onNodeWithTag("save-range-slider")
+            val outer=slider.fetchSemanticsNode().boundsInRoot
+            val track=screen.onNodeWithTag("save-range-track",useUnmergedTree=true).fetchSemanticsNode().boundsInRoot
+            fun at(time: Int): Offset {
+                val fraction=if(layout == LayoutDirection.Ltr) time/60f else 1f-time/60f
+                return Offset(track.left+fraction*track.width-outer.left,track.center.y-outer.top)
+            }
+            // Two seconds outside the endpoint is still inside the visible grip.
+            slider.performTouchInput { down(at(8)); moveTo(at(18),200); up() }
+            screen.runOnIdle { assertEquals(SaveRangeBarSelection(20,50),value) }
+            slider.performTouchInput { click(at(42)) }
+            screen.runOnIdle { assertEquals(SaveRangeBarSelection(20,42),value) }
+        }
+    }
+
     @Test fun bothMarkersMatchTheTrackAtEndpointsAndInBothDirections() {
         var value by mutableStateOf(SaveRangeBarSelection(0,60))
         var direction by mutableStateOf(LayoutDirection.Ltr)

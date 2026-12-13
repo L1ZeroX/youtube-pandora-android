@@ -10,6 +10,20 @@ import org.junit.Rule
 import org.junit.Test
 
 class SaveRangeDialogTest {
+    @Test fun nudgeControlsAreExactAndBlockZeroLengthClips() {
+        var saved: SaveRange?=null
+        val video=Video("one","https://example.com/1","One",duration=10800.0)
+        screen.setContent { MaterialTheme { SaveRangeDialog(SaveRange(true,3598,3601),true,
+            {saved=it},{},listOf(video),previewLoader=noPreview) } }
+        screen.onNodeWithContentDescription("開始を1秒進める").performScrollTo().performClick()
+        screen.onNodeWithContentDescription("終了を1秒戻す").performScrollTo().performClick()
+        screen.onNodeWithContentDescription("開始を1秒進める").assertIsNotEnabled()
+        screen.onNodeWithContentDescription("終了を1秒戻す").assertIsNotEnabled()
+        screen.onNodeWithText("区間 0:01").assertExists()
+        screen.onNodeWithText("適用").performClick()
+        screen.runOnIdle { assertEquals(SaveRange(true,3599,3600),saved) }
+    }
+
     @get:Rule val screen=createComposeRule()
     private val noPreview=object: RangePreviewLoader {
         override suspend fun storyboard(video: Video): SaveRangeStoryboard?=null
@@ -83,7 +97,7 @@ class SaveRangeDialogTest {
         screen.onNodeWithText("開始時刻").performScrollTo().performTextReplacement("1:30")
         screen.onNodeWithText("終了時刻").performScrollTo().performTextReplacement("1:00")
         screen.onNodeWithText("適用").performClick()
-        screen.onNodeWithText("終了時刻は開始時刻より後にしてください。").performScrollTo().assertIsDisplayed()
+        screen.onNodeWithText("終了時刻は開始時刻より後にしてください。").assertIsDisplayed()
         screen.runOnIdle { assertNull(saved) }
         screen.onNodeWithText("終了時刻").performScrollTo().performTextReplacement("2:00")
         screen.onNodeWithText("適用").performClick()
@@ -95,7 +109,7 @@ class SaveRangeDialogTest {
         screen.onNodeWithText("終了時刻").performScrollTo().performTextReplacement("")
         screen.onNodeWithText("適用").performClick()
         screen.runOnIdle { assertEquals(SaveRange(true,30),saved) }
-        screen.onNodeWithContentDescription("保存範囲を指定").performScrollTo().performClick()
+        screen.onNodeWithContentDescription("保存範囲を指定").performClick()
         screen.onNodeWithText("適用").performClick()
         screen.runOnIdle { assertEquals(SaveRange(false,30,90),saved) }
     }

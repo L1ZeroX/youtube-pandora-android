@@ -109,7 +109,8 @@ class BubbleOverlayTest {
             assertEquals(1,Store.state.value.videos.size)
             Store.state.update { it.copy(busy=true,operation="DOWNLOAD",progress=.42f,speed="1.0 MiB/s",eta=58.0) }
             waitFor { it.text?.contains("42%") == true && it.text?.contains("1.0 MiB/s") == true }
-            assertFalse(waitFor { it.text?.toString() == "MP4 動画" }.isEnabled)
+            assertFalse(waitFor { it.text?.toString()?.startsWith("MP3  ·  ") == true }.isEnabled)
+            assertEquals("MP3",Store.state.value.preferences.format)
             assertFalse(waitFor { it.contentDescription?.startsWith("キューから削除:") == true }.isEnabled)
             // Accessibility ACTION_CLICK alone bypasses ACTION_OUTSIDE and misses this race.
             val downloading=Store.state.value

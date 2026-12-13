@@ -1,6 +1,12 @@
 package io.github.l1zerox.pandora
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,10 +32,10 @@ internal fun SaveRangeDialog(initial: SaveRange, editable: Boolean, onApply: (Sa
     var error by rememberSaveable { mutableStateOf("") }
     var referenceKey by rememberSaveable { mutableStateOf("") }
     var choosingReference by remember { mutableStateOf(false) }
-    val references=saveRangeBarReferences(videos)
+    val references=remember(videos) { saveRangeBarReferences(videos) }
     val reference=references.firstOrNull { it.key == referenceKey } ?: references.firstOrNull()
     val maximum=saveRangeBarMaximum(reference?.duration)
-    val unresolved=saveRangeBarCandidates(videos).firstOrNull { saveRangeBarMaximum(it.duration) == null }
+    val unresolved=remember(videos) { saveRangeBarCandidates(videos).firstOrNull { saveRangeBarMaximum(it.duration) == null } }
     var requested by rememberSaveable { mutableStateOf(false) }
     fun resolve() {
         if(unresolved != null && onResolve != null) {
@@ -40,68 +46,127 @@ internal fun SaveRangeDialog(initial: SaveRange, editable: Boolean, onApply: (Sa
     LaunchedEffect(maximum,editable,unresolved?.key) {
         if(maximum == null && editable && !requested) resolve()
     }
-    AlertDialog(onDismissRequest=onDismiss,title={Text("保存範囲")},text={
-        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text("時間を指定",Modifier.weight(1f))
-                Switch(checked=enabled,onCheckedChange={
-                    enabled=it; error=""
-                    if(it && maximum != null && end.isBlank() && (start.isBlank() || parseSaveTime(start) == 0L))
-                        end=saveTimeText(maximum)
-                },enabled=editable,
-                    modifier=Modifier.semantics { contentDescription="保存範囲を指定" })
-            }
-                if(reference != null && maximum != null) {
-                    Text("バーで範囲を選択",fontSize=14.sp)
-                    if(references.size > 1) Box {
-                        OutlinedButton(onClick={choosingReference=true},enabled=editable,modifier=Modifier.fillMaxWidth()) {
-                            Text("基準: ${reference.title} ▾",maxLines=2,overflow=TextOverflow.Ellipsis)
-                        }
-                        DropdownMenu(expanded=choosingReference,onDismissRequest={choosingReference=false}) {
-                            references.forEach { video -> DropdownMenuItem(text={
-                                Text("${video.title} · ${durationText(video.duration)}",maxLines=2,overflow=TextOverflow.Ellipsis)
-                            },onClick={referenceKey=video.key; choosingReference=false},enabled=editable) }
-                        }
-                    } else Text(reference.title,maxLines=2,overflow=TextOverflow.Ellipsis,fontSize=12.sp)
-                    val selection=saveRangeBarSelection(start,end,maximum)
-                    if(enabled) SaveRangeFramePreviews(reference,selection,previewLoader)
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                        Text("開始 ${saveTimeText(selection.start)}",fontSize=12.sp)
-                        Text(if(end.isBlank()) "終了 最後まで" else "終了 ${saveTimeText(selection.end)}",fontSize=12.sp)
-                    }
-                    key(reference.key,maximum) {
-                        SaveRangeSlider(selection,maximum,editable && enabled) { changed ->
-                            start=saveTimeText(changed.start)
-                            end=changed.endText(selection,end)
-                            error=""
-                        }
-                    }
-                    Text("左右のつまみで1秒単位に指定。バーは基準動画の長さまで表示します。",fontSize=12.sp)
-                } else {
-                    Text("バーで範囲を選択",fontSize=14.sp)
-                    SaveRangeSlider(SaveRangeBarSelection(0,1),1,false) {}
-                    Text(if(resolving) "動画の長さを取得しています…" else if(videos.isEmpty()) "リンクを追加するとバーで指定できます。"
-                        else "長さの取得後にバーを操作できます。時刻の手入力も使えます。",fontSize=12.sp)
-                    if(resolving) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if(onResolve != null && unresolved != null) TextButton(onClick={resolve()},enabled=editable) { Text("動画の長さを取得") }
-                }
-            if(enabled) {
-                OutlinedTextField(value=start,onValueChange={start=it.take(24); error=""},label={Text("開始時刻")},
-                    placeholder={Text("0:30")},singleLine=true,enabled=editable,modifier=Modifier.fillMaxWidth(),
-                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Ascii))
-                OutlinedTextField(value=end,onValueChange={end=it.take(24); error=""},label={Text("終了時刻")},
-                    placeholder={Text("空欄で最後まで")},singleLine=true,enabled=editable,modifier=Modifier.fillMaxWidth(),
-                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Ascii))
-                Text("例: 30、1:30、1:02:15。終了は動画の長さまでに調整します。",fontSize=12.sp)
-                Text("選択した動画・音楽の指定区間を直接取得します。配信形式によっては前後のデータも読み込みます。",fontSize=12.sp)
-            } else Text("動画・音楽を全体で保存します。")
-            if(error.isNotEmpty()) Text(error,color=MaterialTheme.colorScheme.error,fontSize=13.sp)
-            if(!editable && !resolving) Text("ダウンロード・一時停止中は変更できません。",fontSize=12.sp)
+    val selection=remember(start,end,maximum) { saveRangeBarSelection(start,end,maximum ?: 1) }
+    val colors=MaterialTheme.colorScheme
+    val ink=accentInk()
+    Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)) {
+        val focus=LocalFocusManager.current
+        fun change(value: SaveRangeBarSelection) {
+            focus.clearFocus()
+            if(value.start != selection.start) start=saveTimeText(value.start)
+            if(value.end != selection.end) end=value.endText(selection,end)
+            error=""
         }
-    },confirmButton={TextButton(enabled=editable,onClick={
-        runCatching {
-            val changed=if(enabled) saveRangeFromInput(true,start,end) else initial.copy(enabled=false)
-            onApply(changed)
-        }.onFailure { error=it.message ?: "時刻を確認してください。" }
-    }) { Text("適用") }},dismissButton={TextButton(onClick=onDismiss) { Text("キャンセル") }})
+        Surface(Modifier.padding(horizontal=12.dp,vertical=8.dp).widthIn(max=460.dp).fillMaxWidth(),
+            shape=RoundedCornerShape(24.dp),color=colors.surface) {
+            Column(Modifier.padding(horizontal=18.dp,vertical=12.dp)) {
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).background(ink.copy(.12f),RoundedCornerShape(13.dp)),
+                        contentAlignment=Alignment.Center) { Mark(DownloadIcon.Range,23,ink) }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("保存範囲",fontSize=20.sp,lineHeight=26.sp,fontWeight=FontWeight.Bold)
+                        Text(if(!enabled) "全体を保存" else "時間を指定",fontSize=12.sp,
+                            lineHeight=18.sp,color=colors.onSurfaceVariant)
+                    }
+                    Switch(checked=enabled,onCheckedChange={
+                        enabled=it; error=""; focus.clearFocus()
+                        if(it && maximum != null && end.isBlank() && (start.isBlank() || parseSaveTime(start) == 0L))
+                            end=saveTimeText(maximum)
+                    },enabled=editable,modifier=Modifier.semantics { contentDescription="保存範囲を指定" })
+                }
+                Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()).padding(vertical=10.dp),
+                    verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    if(reference != null && maximum != null) {
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            if(references.size > 1) Box(Modifier.weight(1f)) {
+                                OutlinedButton(onClick={choosingReference=true},enabled=editable,
+                                    contentPadding=PaddingValues(horizontal=12.dp)) {
+                                    Text("基準: ${reference.title} ▾",maxLines=1,overflow=TextOverflow.Ellipsis,color=ink)
+                                }
+                                DropdownMenu(expanded=choosingReference,onDismissRequest={choosingReference=false}) {
+                                    references.forEach { video -> DropdownMenuItem(text={
+                                        Text("${video.title} · ${durationText(video.duration)}",maxLines=2,overflow=TextOverflow.Ellipsis)
+                                    },onClick={referenceKey=video.key; choosingReference=false},enabled=editable) }
+                                }
+                            } else Text(reference.title,Modifier.weight(1f),maxLines=1,
+                                overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Medium,fontSize=14.sp)
+                            Text(saveTimeText(maximum),color=colors.onSurfaceVariant,fontSize=13.sp)
+                        }
+                        if(enabled) SaveRangeFramePreviews(reference,selection,previewLoader)
+                        Column {
+                            if(enabled) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+                                verticalAlignment=Alignment.CenterVertically) {
+                                Text("開始 ${saveTimeText(selection.start)}",fontSize=13.sp,fontWeight=FontWeight.Medium)
+                                Text("区間 ${saveTimeText(selection.end-selection.start)}",
+                                    Modifier.background(ink.copy(.12f),RoundedCornerShape(8.dp)).padding(horizontal=8.dp,vertical=3.dp),
+                                    fontSize=12.sp,lineHeight=16.sp,fontWeight=FontWeight.Bold,color=ink)
+                                Text(if(end.isBlank()) "終了 最後まで" else "終了 ${saveTimeText(selection.end)}",
+                                    fontSize=13.sp,fontWeight=FontWeight.Medium)
+                            }
+                            key(reference.key,maximum) {
+                                SaveRangeSlider(if(enabled) selection else SaveRangeBarSelection(0,maximum),
+                                    maximum,editable && enabled,::change)
+                            }
+                        }
+                    } else {
+                        SaveRangeSlider(SaveRangeBarSelection(0,1),1,false) {}
+                        Text(if(resolving) "動画の長さを取得しています…" else if(videos.isEmpty()) "リンクを追加するとバーで指定できます。"
+                            else "長さの取得後にバーを操作できます。時刻の手入力も使えます。",
+                            fontSize=13.sp,color=colors.onSurfaceVariant)
+                        if(resolving) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if(onResolve != null && unresolved != null && !resolving) TextButton(onClick=::resolve,enabled=editable) {
+                            Text("動画の長さを取得",color=ink)
+                        }
+                    }
+                    if(enabled) {
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            for(first in listOf(true,false)) {
+                                val label=if(first) "開始" else "終了"
+                                Column(Modifier.weight(1f)) {
+                                    OutlinedTextField(value=if(first) start else end,onValueChange={
+                                        if(first) start=it.take(24) else end=it.take(24)
+                                        error=""
+                                    },label={Text(label+"時刻")},placeholder={Text(if(first) "0:00" else "最後まで")},
+                                        singleLine=true,enabled=editable,modifier=Modifier.fillMaxWidth(),
+                                        shape=RoundedCornerShape(12.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Ascii))
+                                    if(maximum != null) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                                        for(step in listOf(-1,1)) {
+                                            val time=if(first) selection.start else selection.end
+                                            val next=selection.adjust(first,time+step,maximum)
+                                            val action=if(step < 0) "1秒戻す" else "1秒進める"
+                                            TextButton(onClick={change(next)},enabled=editable && next != selection,
+                                                modifier=Modifier.weight(1f).semantics { contentDescription=label+"を"+action },
+                                                shape=RoundedCornerShape(10.dp),contentPadding=PaddingValues(0.dp),
+                                                colors=ButtonDefaults.textButtonColors(containerColor=ink.copy(.09f),contentColor=ink)) {
+                                                Text(if(step < 0) "−1秒" else "＋1秒",fontSize=13.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Text("入力例　30 ／ 1:30 ／ 1:02:15\n終了は空欄で最後まで。"+
+                            if(maximum != null) "画像は目安です。" else "",
+                            fontSize=12.sp,lineHeight=18.sp,color=colors.onSurfaceVariant)
+                    } else Text("右上のスイッチで保存する区間を選べます。",fontSize=13.sp,
+                        lineHeight=19.sp,color=colors.onSurfaceVariant)
+                    if(!editable && !resolving) Text("ダウンロード・一時停止中は変更できません。",fontSize=12.sp)
+                }
+                if(error.isNotEmpty()) Text(error,color=colors.error,fontSize=13.sp)
+                HorizontalDivider(color=colors.onSurface.copy(.12f))
+                Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    TextButton(onClick=onDismiss,modifier=Modifier.weight(1f)) { Text("キャンセル",color=colors.onSurfaceVariant) }
+                    Button(enabled=editable,modifier=Modifier.weight(1f),onClick={
+                        runCatching {
+                            val changed=if(enabled) saveRangeFromInput(true,start,end) else initial.copy(enabled=false)
+                            if(references.size == 1 && saveRangeBarCandidates(videos).size == 1)
+                                resolveSaveRange(changed,reference?.duration)
+                            onApply(changed)
+                        }.onFailure { error=it.message ?: "時刻を確認してください。" }
+                    }) { Text("適用",fontWeight=FontWeight.Bold) }
+                }
+            }
+        }
+    }
 }

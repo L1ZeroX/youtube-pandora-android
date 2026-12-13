@@ -8,10 +8,11 @@ data class SaveRange(val enabled: Boolean = false, val startSeconds: Long = 0, v
 
 internal const val OPEN_SAVE_RANGE="io.github.l1zerox.pandora.OPEN_SAVE_RANGE"
 private const val MAX_RANGE_SECONDS=Long.MAX_VALUE/1000
+private val timePart=Regex("[0-9]{1,15}")
 
 internal fun parseSaveTime(text: String): Long? {
     val parts=text.trim().replace('：',':').split(':')
-    if(parts.size !in 1..3 || parts.any { !Regex("[0-9]{1,15}").matches(it) }) return null
+    if(parts.size !in 1..3 || parts.any { !timePart.matches(it) }) return null
     val values=parts.map { it.toLongOrNull() ?: return null }
     if(values.drop(1).any { it !in 0..59 }) return null
     return runCatching { values.fold(0L) { total,value -> Math.addExact(Math.multiplyExact(total,60),value) } }

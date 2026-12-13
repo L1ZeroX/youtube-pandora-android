@@ -1,3 +1,7 @@
 <resources>
-    <string name="bubble_save_range">保存範囲: %1$s · 変更</string>
+    <string name="bubble_heading">DL管理パネル</string>
+    <string name="bubble_format_video">MP4 動画</string>
+    <string name="bubble_format_audio">MP3 音声</string>
+    <string name="bubble_format_active">✓ %1$s</string>
+    <string name="bubble_save_range">保存範囲　%1$s　›</string>
 </resources>

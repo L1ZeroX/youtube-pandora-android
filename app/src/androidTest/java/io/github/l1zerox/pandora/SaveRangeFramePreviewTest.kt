@@ -24,6 +24,24 @@ class SaveRangeFramePreviewTest {
     private fun board(url: String)=SaveRangeStoryboard(20,12,2,2,.5,18.0,listOf(
         StoryboardSheet("$url/0",0.0,8.0,4),StoryboardSheet("$url/1",8.0,8.0,4),StoryboardSheet("$url/2",16.0,2.0,1)))
     private fun solid(color: Int)=Bitmap.createBitmap(20,12,Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+    @Test fun loadingThumbnailsDoesNotMoveTheBarDuringEditing() {
+        val pending=CompletableDeferred<Unit>()
+        val loader=object: RangePreviewLoader {
+            override suspend fun storyboard(video: Video): SaveRangeStoryboard {
+                pending.await()
+                return board(video.url)
+            }
+            override suspend fun frame(tile: StoryboardTile)=solid(Color.BLUE)
+        }
+        screen.setContent { MaterialTheme { SaveRangeDialog(SaveRange(true,0,18),true,{},{},
+            listOf(video),previewLoader=loader) } }
+        val slider=screen.onNodeWithTag("save-range-slider")
+        val before=slider.fetchSemanticsNode().boundsInRoot
+        screen.runOnIdle { pending.complete(Unit) }
+        screen.waitUntil(5000) { screen.onAllNodesWithContentDescription("開始位置のプレビュー").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(before,slider.fetchSemanticsNode().boundsInRoot)
+    }
+
     @Test fun rangeHandlesAndTypedTimesRequestTheCorrectImagesWithoutChangingTheSavedRange() {
         val requests=ConcurrentLinkedQueue<StoryboardTile>()
         val loader=object: RangePreviewLoader {

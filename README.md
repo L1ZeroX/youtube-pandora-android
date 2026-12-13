@@ -6,7 +6,11 @@ Windows版と別プロジェクトのAndroid用アプリです。Android 10以�
 
 **[正式版APK v0.5.9](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.9/YoutubePandora-Android-v0.5.9.apk)**
 
-**[ベータ版APK v0.5.10-beta.1](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.1/YoutubePandora-Android-v0.5.10-beta.1.apk)** · [ベータ版の変更点](BETA_RELEASE_NOTES.md)
+**[ベータ版APK v0.5.10-beta.2](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.2/YoutubePandora-Android-v0.5.10-beta.2.apk)** · [ベータ版の変更点](BETA_RELEASE_NOTES.md)
+
+バブルでは、待機中に形式と保存範囲を選び、ダウンロード中に進捗や残り時間を確認できます。保存範囲をオンにすると、開始・終了の画像と選択した長さを表示します。バーをタップするか、左右のつまみで大まかに選び、「−1秒」「＋1秒」で微調整できます。画像は一定間隔のプレビューです。
+
+<img src="docs/beta/queue.png" width="225" alt="バブルの待機キュー"> <img src="docs/beta/bubble.png" width="225" alt="ダウンロード中のバブル"> <img src="docs/beta/range.png" width="225" alt="保存範囲の調整">
 
 ベータ版では、リンクの入力、MP4／MP3の切り替え、保存範囲をひとつの画面にまとめました。キューに項目があるときは「保存設定」をタップすると展開できます。「環境設定 → 通信」から分割データの同時取得数を変更できます。初期設定は4並列です。
 

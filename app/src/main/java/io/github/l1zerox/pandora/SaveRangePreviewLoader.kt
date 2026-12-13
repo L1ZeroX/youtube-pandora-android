@@ -27,7 +27,8 @@ internal interface RangePreviewLoader {
 internal class NetworkRangePreviewLoader(context: Context): RangePreviewLoader {
     private val app=context.applicationContext
     override suspend fun storyboard(video: Video): SaveRangeStoryboard? = metadataLock.withLock {
-        synchronized(metadata) { metadata.get(video.url) }?.takeIf { SystemClock.elapsedRealtime()-it.first < 300_000 }?.let { return@withLock it.second }
+        val key=mediaIdentity(video.url)
+        cached(key)?.let { return@withLock it }
         val id="range-preview-${UUID.randomUUID()}"
         val source=try {
             withTimeout(35_000) { runInterruptible(Dispatchers.IO) {
@@ -36,6 +37,9 @@ internal class NetworkRangePreviewLoader(context: Context): RangePreviewLoader {
                 val request=YoutubeDLRequest(video.url).apply {
                     addOption("--dump-single-json"); addOption("--skip-download"); addOption("--no-playlist")
                     addOption("--ignore-no-formats-error"); addOption("--no-warnings"); addOption("--no-progress")
+                    // Only the image formats are needed. Leave actual download requests unchanged.
+                    if(youtubeVideoId(video.url) != null)
+                        addOption("--extractor-args","youtube:skip=hls,dash,translated_subs;player_skip=initial_data")
                     addOption("--socket-timeout","10"); addOption("--retries","1"); addOption("--extractor-retries","1")
                 }
                 val output=YoutubeDL.execute(request,id).out
@@ -47,27 +51,67 @@ internal class NetworkRangePreviewLoader(context: Context): RangePreviewLoader {
             withContext(NonCancellable+Dispatchers.IO) { YoutubeDL.destroyProcessById(id) }
         }
         currentCoroutineContext().ensureActive()
-        if(source != null) synchronized(metadata) { metadata.put(video.url,SystemClock.elapsedRealtime() to source) }
+        if(source != null) remember(key,source)
         source
     }
     override fun invalidate(video: Video) {
-        val old=synchronized(metadata) { metadata.remove(video.url) }
-        old?.second?.sheets?.forEach { sheet -> synchronized(images) { images.remove(sheet.url) } }
+        val old=metadata.remove(mediaIdentity(video.url))
+        old?.second?.let { images.invalidate(it) }
     }
-    override suspend fun frame(tile: StoryboardTile): Bitmap {
-        val bytes=imageLock.withLock {
-            synchronized(images) { images.get(tile.url) } ?: runInterruptible(Dispatchers.IO) { fetchSheet(tile.url) }
-                .also { synchronized(images) { images.put(tile.url,it) } }
-        }
-        return runInterruptible(Dispatchers.IO) { decodeStoryboardTile(bytes,tile) }
-    }
+    override suspend fun frame(tile: StoryboardTile): Bitmap = images.frame(tile)
+
     companion object {
         private val metadataLock=Mutex()
-        private val imageLock=Mutex()
         private val metadata=LruCache<String,Pair<Long,SaveRangeStoryboard>>(16)
-        private val images=object: LruCache<String,ByteArray>(8*1024*1024) {
-            override fun sizeOf(key: String,value: ByteArray)=value.size
+        private val images=RangePreviewImages()
+        private fun cached(key: String) = metadata.get(key)?.takeIf {
+            SystemClock.elapsedRealtime()-it.first < 300_000
+        }?.second
+
+        private fun remember(key: String, board: SaveRangeStoryboard) {
+            metadata.put(key,SystemClock.elapsedRealtime() to board)
         }
+
+        fun rememberDiscovery(video: Video, json: JSONObject) {
+            // Malformed optional images must never fail the queue or its download.
+            val board=runCatching { parseSaveRangeStoryboard(json) }.getOrNull() ?: return
+            remember(mediaIdentity(video.url),board)
+        }
+    }
+}
+
+/** Both handles can load different sheets in parallel. Share work if they land on the same one. */
+internal class RangePreviewImages(
+    private val fetch: (String)->ByteArray = ::fetchSheet,
+    private val decode: (ByteArray,StoryboardTile)->Bitmap = ::decodeStoryboardTile
+) {
+    private val sheets=object: LruCache<String,ByteArray>(8*1024*1024) {
+        override fun sizeOf(key: String,value: ByteArray)=value.size
+    }
+    private val frames=object: LruCache<StoryboardTile,Bitmap>(2*1024*1024) {
+        override fun sizeOf(key: StoryboardTile,value: Bitmap)=value.allocationByteCount
+    }
+    private class Gate(val mutex: Mutex=Mutex(),var users: Int=0)
+    private val gates=mutableMapOf<String,Gate>()
+
+    suspend fun frame(tile: StoryboardTile): Bitmap {
+        frames.get(tile)?.let { return it }
+        val gate=synchronized(gates) { gates.getOrPut(tile.url) { Gate() }.also { it.users++ } }
+        try {
+            return gate.mutex.withLock {
+                frames.get(tile) ?: runInterruptible(Dispatchers.IO) {
+                    val bytes=sheets.get(tile.url) ?: fetch(tile.url).also { sheets.put(tile.url,it) }
+                    decode(bytes,tile).also { frames.put(tile,it) }
+                }
+            }
+        } finally {
+            synchronized(gates) { if(--gate.users == 0) gates.remove(tile.url) }
+        }
+    }
+    fun invalidate(board: SaveRangeStoryboard) {
+        val urls=board.sheets.mapTo(hashSetOf()) { it.url }
+        urls.forEach { sheets.remove(it) }
+        frames.snapshot().keys.filter { it.url in urls }.forEach { frames.remove(it) }
     }
 }
 

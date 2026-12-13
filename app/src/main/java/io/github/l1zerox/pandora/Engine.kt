@@ -98,7 +98,12 @@ class Engine(private val context: Context, private val progress: (String, Float?
         }
         val root = JSONObject(execute(req))
         val entries = root.optJSONArray("entries")
-        return if(entries == null) listOf(video(root,url)) else (0 until entries.length()).mapNotNull { i ->
+        return if(entries == null) {
+            val item=video(root,url)
+            // A duration refresh often already contains all the preview sheets.
+            NetworkRangePreviewLoader.rememberDiscovery(item,root)
+            listOf(item)
+        } else (0 until entries.length()).mapNotNull { i ->
             entries.optJSONObject(i)?.let { runCatching { video(it,url) }.getOrNull() }
         }
     }

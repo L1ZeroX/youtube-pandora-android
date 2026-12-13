@@ -1,3 +1,26 @@
+# Youtube Pandora! Android v0.5.10-beta.2
+
+[ベータ版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.2/YoutubePandora-Android-v0.5.10-beta.2.apk)
+
+## バブル
+
+- 待機中はMP4／MP3、保存範囲、ダウンロード対象の件数を表示します。キューの各項目にはタイトルと状態、取得できた再生時間が並びます。
+- ダウンロード中はサムネイル、進捗、速度、残り時間を上部に集めました。設定は選択内容だけを表示し、一時停止・再開・キャンセルをすぐに操作できます。
+- 丸いバブルの中央を広げ、長い再生時間も収まるようにしました。パネルを開くと外周の色が変わり、もう一度タップすると閉じます。
+
+## 保存範囲
+
+- 開始・終了の画像と時刻、選択した区間の長さをまとめて表示します。画像の読み込み中もバーを操作できます。
+- バーをタップすると近い側のつまみが移動します。ドラッグ中はつかんだ位置を保ちます。「−1秒」「＋1秒」や時刻の入力で細かく合わせられます。
+- 取得済みの動画情報と画像を再利用します。開始と終了で別の画像ファイルが必要な場合は並行して取得します。
+- 画像は配信元が提供する一定間隔のプレビューです。画像がない動画も時刻を入力して保存できます。
+
+[画面例と使い方](https://github.com/L1ZeroX/youtube-pandora-android/blob/v0.5.10-beta.2/README.md) · [検証状況](VALIDATION.md)
+
+v0.5.10-beta.1と正式版v0.5.9からの差分更新に対応しています。ベータ版は同じアプリに上書きされます。インストール後はv0.5.9に上書きで戻せません。
+
+---
+
 # Youtube Pandora! Android v0.5.10-beta.1
 
 [ベータ版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.1/YoutubePandora-Android-v0.5.10-beta.1.apk)
