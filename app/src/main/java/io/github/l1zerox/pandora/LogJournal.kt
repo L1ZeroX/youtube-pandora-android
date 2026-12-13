@@ -16,6 +16,13 @@ internal fun cleanLog(value: String, maxCharacters: Int = 4000, keepStart: Boole
     return if(keepStart) sanitized.take(maxCharacters) else sanitized.takeLast(maxCharacters)
 }
 
+/** Retain the exception message and the final cause even when the stack exceeds the log entry limit. */
+internal fun errorDetail(message: String): String {
+    val text=cleanLog(message,Int.MAX_VALUE)
+    if(text.length<=4000) return text
+    return text.take(1600)+"\n… 中略 …\n"+text.takeLast(2380)
+}
+
 /** Two bounded, private journal files. No Android APIs, so persistence can be tested on the JVM. */
 internal class LogJournal(directory: File, private val maxBytes: Int = 128 * 1024) {
     private val current = File(directory,"current.log")

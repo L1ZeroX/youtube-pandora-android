@@ -5,6 +5,29 @@ import org.junit.Test
 
 class VideoMetadataTest {
     private val id="AbCd_12-345"
+    @Test fun onlyIndividualYoutubeTransfersMaySkipPreflight() {
+        val video=Video("shared:youtube:$id","https://youtu.be/$id","元のタイトル",resolved=false)
+        assertTrue(video.resolveDuringTransfer(Preferences()))
+        assertTrue(video.copy(url="https://www.youtube.com/shorts/$id").resolveDuringTransfer(Preferences(format="MP3")))
+        assertFalse(video.copy(resolved=true).resolveDuringTransfer(Preferences()))
+        assertFalse(video.resolveDuringTransfer(Preferences(saveRange=SaveRange(true,10,25))))
+        assertFalse(video.copy(url="https://www.youtube.com/playlist?list=PL123").resolveDuringTransfer(Preferences()))
+        assertFalse(video.copy(url="https://example.com/watch?v=$id").resolveDuringTransfer(Preferences()))
+    }
+
+    @Test fun inlineReportUpdatesOnlyTheCorrectItemAndPreservesTransferState() {
+        val original=Video("shared:youtube:$id","https://youtu.be/$id","旧",resolved=false,
+            selected=false,status="ダウンロード中",audioInfo="オートダビング版",thumbnail="https://example.com/old")
+        val report=VIDEO_INFO_PREFIX+"""{"id":"$id","title":"曲名 | 2026","duration":98.5,"thumbnail":"https://example.com/new"}"""
+        val updated=original.withTransferInfo(report)
+        assertEquals(original.copy(site="Youtube",title="曲名 | 2026",duration=98.5,thumbnail="https://example.com/new",resolved=true),updated)
+        assertNull(original.withTransferInfo(report.replace(id,"other_id123")))
+        assertNull(original.withTransferInfo(VIDEO_INFO_PREFIX+"invalid"))
+        assertNull(original.withTransferInfo(report.removePrefix(VIDEO_INFO_PREFIX)))
+        assertFalse(VIDEO_INFO_TEMPLATE.contains("url"))
+        assertFalse(VIDEO_INFO_TEMPLATE.contains("formats"))
+    }
+
     @Test fun durationParsesNumericClockAndIsoFormats() {
         for((input,expected) in listOf("153.5" to 153.5,"2:33" to 153.0,"1:02:03" to 3723.0,
             "PT2M33S" to 153.0,"PT1H2M3.5S" to 3723.5,"P1DT1S" to 86401.0)) {

@@ -45,7 +45,8 @@ object AppLog {
     }
     private fun record(level: String, stage: String, message: String) {
         CrashDiagnostics.stage=stage
-        val entry = LogEntry(System.currentTimeMillis(),level,stage.replace(Regex("[\\t\\r\\n]")," ").take(50),cleanLog(message))
+        val detail=if(level=="ERROR") errorDetail(message) else cleanLog(message)
+        val entry = LogEntry(System.currentTimeMillis(),level,stage.replace(Regex("[\\t\\r\\n]")," ").take(50),detail)
         worker.execute {
             var warning = state.value.storageWarning
             runCatching { journal?.append(entry) }.onFailure { warning="ログの保存失敗: ${cleanLog(it.toString())}" }

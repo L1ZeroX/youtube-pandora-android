@@ -14,6 +14,47 @@ import java.io.File
 
 class ScreenTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
+    @Test fun transferModePersistsWithoutRewritingTheQueueAndLocksWhileBusy() {
+        val original=Store.state.value
+        val prefs=screen.activity.getSharedPreferences("pandora",0)
+        try {
+            screen.runOnIdle {
+                AppUpdates.dismiss()
+                Store.state.value=ScreenState()
+                Store.save()
+                prefs.edit().putString("queue","[ ]").apply()
+            }
+            screen.onNodeWithText("環境設定").performClick()
+            screen.onNodeWithText("通信").performClick()
+            screen.onNodeWithText("4並列").assertIsSelected()
+            screen.onNodeWithText("8並列").performClick()
+            screen.runOnIdle {
+                org.junit.Assert.assertEquals("[ ]",prefs.getString("queue",null))
+                org.junit.Assert.assertEquals(8,org.json.JSONObject(prefs.getString("preferences","{}")!!).getInt("concurrentFragments"))
+                Store.state.update { it.copy(busy=true) }
+            }
+            screen.onNodeWithText("8並列").assertIsSelected()
+            screen.onNodeWithText("1並列").assertIsNotEnabled()
+            screen.onNodeWithText("閉じる").performClick()
+        } finally { screen.runOnIdle { Store.state.value=original; Store.save() } }
+    }
+
+    @Test fun queuedItemShowsFormatAndRangeAndCanBeEdited() {
+        val original=Store.state.value
+        try {
+            screen.runOnIdle {
+                AppUpdates.dismiss()
+                Store.state.value=ScreenState(videos=listOf(Video("clip","https://example.com/video","動画サンプル")),
+                    preferences=Preferences(saveRange=SaveRange(true,30,90)))
+            }
+            screen.onNodeWithText("0:30 → 1:30",substring=true).assertExists()
+            screen.onNodeWithText("保存設定").performClick()
+            screen.onNodeWithContentDescription("保存範囲を変更").performScrollTo().assertIsEnabled()
+            screen.onNodeWithText("音声 MP3").performClick()
+            screen.onNodeWithText("保存設定を閉じる").performScrollTo().performClick()
+            screen.onNodeWithText("MP3  ·  192kbps",substring=true).assertExists()
+        } finally { screen.runOnIdle { Store.state.value=original; Store.save() } }
+    }
     @Test fun durationUpdatesInsideAnAlreadyOpenVideoPreview() {
         val original=Store.state.value
         val video=Video("duration-test","https://example.com/duration","Duration test","Example")
@@ -30,8 +71,8 @@ class ScreenTest {
         val original=Store.state.value
         try {
             screen.runOnIdle { AppUpdates.dismiss(); Store.state.value=ScreenState(preferences=Preferences(format="MP3")) }
-            screen.onNodeWithText("アートワークなし").performScrollTo().performClick()
-            screen.onNodeWithText("アートワークなし").assertIsSelected()
+            screen.onNodeWithText("なし").performScrollTo().performClick()
+            screen.onNodeWithText("なし").assertIsSelected()
             screen.runOnIdle { org.junit.Assert.assertEquals("なし",Store.state.value.preferences.artworkMode) }
             screen.onNodeWithText("サムネイル").performScrollTo().performClick()
             screen.onNodeWithText("サムネイル").assertIsSelected()
@@ -39,7 +80,7 @@ class ScreenTest {
                 org.junit.Assert.assertEquals("サムネイル",Store.state.value.preferences.artworkMode)
                 Store.state.update { it.copy(busy=true,operation="DOWNLOAD") }
             }
-            screen.onNodeWithText("ギャラリーから選ぶ").assertIsNotEnabled()
+            screen.onNodeWithText("ギャラリー").assertIsNotEnabled()
             screen.onNodeWithText("サムネイル").assertIsNotEnabled()
         } finally { screen.runOnIdle { Store.state.value=original; Store.save() } }
     }
@@ -59,6 +100,7 @@ class ScreenTest {
             screen.onNodeWithText("キャンセル").assertIsEnabled()
             screen.runOnIdle { Store.state.value=ScreenState() }
             screen.onNodeWithText("環境設定").performClick()
+            screen.onNode(hasText("バブル") and hasAnyAncestor(isDialog())).performClick()
             screen.onNodeWithText("最小化するとバブルを表示").performScrollTo().assertIsDisplayed()
         } finally { screen.runOnIdle { Store.state.value=original; Store.save() } }
     }
@@ -154,7 +196,7 @@ class ScreenTest {
         capture("settings.png")
         screen.onNodeWithText("閉じる").performClick()
         screen.onNodeWithText("1080p以下",substring=true).performScrollTo().performClick()
-        screen.onNodeWithText("    720p以下").performClick()
+        screen.onNodeWithText("720p以下").performClick()
         screen.onNodeWithText("720p以下",substring=true).assertIsDisplayed()
         capture("screen.png")
     }

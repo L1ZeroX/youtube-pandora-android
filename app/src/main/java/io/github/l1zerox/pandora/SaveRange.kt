@@ -54,9 +54,18 @@ internal data class ResolvedSaveRange(val start: Double, val duration: Double?) 
     fun fileSuffix()=" [clip_${durationText(start).replace(':','-')}-${duration?.let { durationText(start+it).replace(':','-') } ?: "end"}]"
 }
 
-internal fun YoutubeDLRequest.addTransferOptions(range: ResolvedSaveRange?, format: String) {
+internal const val DEFAULT_FRAGMENTS=4
+internal fun fragmentCount(value: Int) = when(value) {
+    1, 8 -> value
+    else -> DEFAULT_FRAGMENTS
+}
+
+internal fun YoutubeDLRequest.addTransferOptions(range: ResolvedSaveRange?, format: String, fragments: Int = DEFAULT_FRAGMENTS) {
     if (range == null) {
         addOption("--continue")
+        // Let yt-dlp parallelize native HLS/DASH only. Keep direct URLs and FFmpeg sections intact.
+        addOption("--concurrent-fragments",fragmentCount(fragments).toString())
+        addOption("--progress-delta","0.2")
         return
     }
     // FFmpeg seeks each remote input, including separate video and audio streams.

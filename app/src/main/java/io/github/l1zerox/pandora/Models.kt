@@ -22,9 +22,10 @@ data class Preferences(val format: String = "MP4", val quality: String = "1080p�
     val libraryPlayerScale: Float = DEFAULT_LIBRARY_PLAYER_SCALE, val libraryPlayerWave: Boolean = true,
     val libraryPlayerEffect: String = "wave", val saveRange: SaveRange = SaveRange(),
     val libraryNotificationBass: Boolean = true, val saveFolders: SaveFolders = SaveFolders(),
-    val musicButtonEffect: String = "off")
+    val musicButtonEffect: String = "off", val concurrentFragments: Int = DEFAULT_FRAGMENTS)
+internal const val DEFAULT_DOWNLOAD_MESSAGE="URLを貼り付けて情報を取得してください。"
 data class ScreenState(val videos: List<Video> = emptyList(), val busy: Boolean = false,
-    val message: String = "URLを貼り付けて情報を取得してください。", val progress: Float? = null,
+    val message: String = DEFAULT_DOWNLOAD_MESSAGE, val progress: Float? = null,
     val detail: String = "", val current: String = "", val done: Int = 0, val total: Int = 0,
     val preferences: Preferences = Preferences(), val incomingUrl: String = "",
     val paused: Boolean = false, val stopping: Boolean = false, val operation: String = "",
@@ -76,7 +77,8 @@ object Store {
             LibraryLayout.fromId(p.optString("libraryLayout")).id,p.optBoolean("libraryPlayerVisible",true),
             libraryPlayerScale(p.optDouble("libraryPlayerScale",DEFAULT_LIBRARY_PLAYER_SCALE.toDouble()).toFloat()),p.optBoolean("libraryPlayerWave",true),
             PlaybackEffect.fromId(p.optString("libraryPlayerEffect")).id,readSaveRange(p.optJSONObject("saveRange")),p.optBoolean("libraryNotificationBass",true),
-            readSaveFolders(p.optJSONObject("saveFolders")),MusicButtonEffect.fromId(p.optString("musicButtonEffect")).id)
+            readSaveFolders(p.optJSONObject("saveFolders")),MusicButtonEffect.fromId(p.optString("musicButtonEffect")).id,
+            fragmentCount(p.optInt("concurrentFragments")))
         val videos = runCatching {
             val array = JSONArray(data.getString("queue", "[]"))
             (0 until array.length()).map { index ->
@@ -101,20 +103,25 @@ object Store {
         }
         if(recovered || state.value.videos.size != videos.size) save()
     }
-    fun edit(key: String, transform: (Video) -> Video) { state.update { s -> s.copy(videos=s.videos.map { if(it.key == key) transform(it) else it }) } }
-    fun preferences(p: Preferences) { state.update { it.copy(preferences=p) }; save() }
+    fun edit(key: String, transform: (Video) -> Video) {
+        state.update { it.editVideo(key,transform) }
+    }
+    fun preferences(p: Preferences) {
+        state.update { it.copy(preferences=p) }
+        savePreferences()
+    }
     internal fun musicButtonEffect(effect: MusicButtonEffect) {
         state.update { it.copy(preferences=it.preferences.copy(musicButtonEffect=effect.id)) }
-        save()
+        savePreferences()
     }
     fun saveFolder(format: String, folder: SaveFolder?) {
         state.update { screen ->
             if(screen.busy) screen else screen.copy(preferences=screen.preferences.copy(saveFolders=screen.preferences.saveFolders.withFolder(format,folder)))
         }
-        save()
+        savePreferences()
     }
     fun removeSelected() { state.update { it.withoutSelectedVideos() }; save() }
-    fun downloadFormat(format: String) { state.update { it.withDownloadFormat(format) }; save() }
+    fun downloadFormat(format: String) { state.update { it.withDownloadFormat(format) }; savePreferences() }
     fun removeQueueVideo(key: String) { state.update { it.withoutQueueVideo(key) }; save() }
     fun receiveShare(text: String): Int {
         var added=0
@@ -126,9 +133,9 @@ object Store {
         }
         save(); return added
     }
-    @Synchronized fun save() {
-        val s = state.value; val p = s.preferences
-        val config = JSONObject().put("format",p.format).put("quality",p.quality).put("audio",p.audio).put("fps",p.fps)
+    private fun config(p: Preferences) =
+        JSONObject().put("format",p.format).put("quality",p.quality).put("audio",p.audio).put("fps",p.fps)
+            .put("concurrentFragments",fragmentCount(p.concurrentFragments))
             .put("dark",p.dark).put("playlists",p.playlists).put("wallpaper",p.wallpaper)
             .put("opacity",p.opacity).put("glass",p.glass).put("blur",p.blur).put("bubble",p.bubble).put("bubbleClipboard",p.bubbleClipboard)
             .put("artworkMode",p.artworkMode).put("artworkImage",p.artworkImage)
@@ -142,11 +149,20 @@ object Store {
             .put("libraryNotificationBass",p.libraryNotificationBass)
             .put("saveRange",p.saveRange.json())
             .put("saveFolders",p.saveFolders.json())
+            .toString()
+
+    // Slider gestures can produce dozens of changes. Never serialize the queue for them.
+    @Synchronized private fun savePreferences() {
+        context.getSharedPreferences("pandora",Context.MODE_PRIVATE).edit()
+            .putString("preferences",config(state.value.preferences)).apply()
+    }
+    @Synchronized fun save() {
+        val s = state.value
         val videos = JSONArray()
         s.videos.forEach { v -> videos.put(JSONObject().put("key",v.key).put("url",v.url).put("title",v.title)
             .put("site",v.site).put("duration",v.duration).put("thumbnail",v.thumbnail).put("selected",v.selected)
             .put("status",v.status).put("error",v.error).put("savedUri",v.savedUri).put("resolved",v.resolved).put("audioInfo",v.audioInfo)) }
-        context.getSharedPreferences("pandora", Context.MODE_PRIVATE).edit().putString("preferences",config.toString())
+        context.getSharedPreferences("pandora", Context.MODE_PRIVATE).edit().putString("preferences",config(s.preferences))
             .putString("queue",videos.toString()).apply()
     }
 }

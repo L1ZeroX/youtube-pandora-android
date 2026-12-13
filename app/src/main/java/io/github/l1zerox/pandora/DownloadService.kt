@@ -112,7 +112,8 @@ class DownloadService : Service() {
                     job=null
                     if(!destroyed && processor.paused && activeBatch != null && activeBatch.remaining(Store.state.value.videos).isNotEmpty()) {
                         Store.state.update { it.copy(paused=true,stopping=false,message="一時停止中",speed="",eta=null,
-                            detail="取得途中のデータを保持しています。再開すると続きから取得します。変換は最初から再実行します。") }
+                            detail=if(activeBatch.preferences.saveRange.enabled) "再開時は指定区間の先頭から取得します。"
+                                else "取得済みのデータを保持しています。変換は最初から再実行します。") }
                         Store.save()
                         getSystemService(NotificationManager::class.java).notify(101,notification("一時停止中",Store.state.value.progress))
                         AppLog.info("一時停止","部分ファイルを保持しました。")
@@ -131,7 +132,7 @@ class DownloadService : Service() {
             video=video.copy(audioInfo="")
             Store.edit(video.key) { it.copy(status="ダウンロード中",error="",audioInfo="") }; Store.save()
             try {
-                if(!video.resolved) {
+                if(!video.resolved && !video.resolveDuringTransfer(active.preferences)) {
                     val resolved=processor.discover(video.url,false).firstOrNull() ?: error("動画情報を取得できませんでした。")
                     video=video.withMetadata(resolved)
                     val updated=video
@@ -169,8 +170,12 @@ class DownloadService : Service() {
         val metrics=transferProgress(detail)
         val visibleDetail=metrics?.detail ?: detail
         AppLog.progress(phase,visibleDetail)
-        Store.state.update { it.copy(message=phase,progress=metrics?.fraction ?: value,detail=visibleDetail,speed=metrics?.speed.orEmpty(),eta=metrics?.eta) }
-        if(Store.state.value.current.isNotEmpty()) Store.edit(Store.state.value.current) { it.copy(status=phase) }
+        Store.state.update { s ->
+            if(s.stopping || s.paused) return@update s
+            val next=s.copy(message=phase,progress=metrics?.fraction ?: value,detail=visibleDetail,speed=metrics?.speed.orEmpty(),eta=metrics?.eta)
+            if(s.current.isEmpty() || s.message == phase) next
+            else next.editVideo(s.current) { it.copy(status=phase) }
+        }
         val notice=notification(phase,Store.state.value.progress)
         if(Build.VERSION.SDK_INT >= 35 && phase == "変換中" && !conversion) {
             conversion=true

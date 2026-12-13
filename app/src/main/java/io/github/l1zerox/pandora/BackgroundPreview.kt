@@ -15,6 +15,8 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -115,34 +117,22 @@ private fun BackgroundSample(bitmap: Bitmap?, p: Preferences, screenSize: IntSiz
             // Measure at the actual window size, then scale the whole sample. This keeps
             // center cropping, blur radius, panel opacity and text size in proportion.
             Layout(modifier=Modifier.fillMaxSize().padding(10.dp).testTag("background-preview")
+                // The scaled controls illustrate appearance only. Taps must not change download settings.
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while(true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                    }
+                }
                 .clearAndSetSemantics {
                     contentDescription="背景の表示サンプル。透明度 ${(p.opacity*100).roundToInt()}%、パネル透過率 ${(p.glass*100).roundToInt()}%、ぼかし ${p.blur.roundToInt()}"
                 },content={
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp))) {
-                    WallpaperLayer(bitmap,p,Modifier.fillMaxSize())
-                    Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                            verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                            TitleLogo(Modifier.align(Alignment.CenterHorizontally))
-                            Text("ダウンロード",fontSize=32.sp,fontWeight=FontWeight.Bold,color=colors.onBackground)
-                            Panel(bitmap != null,p.glass) {
-                                TintBadge("リンクを追加",strong=true)
-                                Surface(Modifier.fillMaxWidth(),color=colors.surfaceVariant,shape=RoundedCornerShape(18.dp)) {
-                                    Text("動画のURLを入力",Modifier.padding(16.dp),color=colors.onSurfaceVariant)
-                                }
-                                PreviewAction("情報を取得")
-                            }
-                            Panel(bitmap != null,p.glass) {
-                                TintBadge("保存する動画",strong=true)
-                                Text("動画タイトルのサンプル",fontWeight=FontWeight.Bold)
-                                Text("YouTube · 03:24",fontSize=12.sp)
-                            }
-                            Panel(bitmap != null,p.glass) {
-                                TintBadge("保存設定",strong=true)
-                                Text("${p.format} · ${if(p.format == "MP3") p.audio else p.quality}")
-                            }
-                        }
-                        Panel(bitmap != null,p.glass) { PreviewAction("ダウンロード") }
+                    DownloadBackdrop(bitmap,p)
+                    Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement=Arrangement.spacedBy(14.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                        DownloadHeader({},{},{})
+                        LinkPanel("",p,true,bitmap != null,{},{},{})
+                        SaveOptions(p,false,bitmap != null,{},{})
                     }
                 }
             }) { measurables, constraints ->
@@ -158,13 +148,5 @@ private fun BackgroundSample(bitmap: Bitmap?, p: Preferences, screenSize: IntSiz
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PreviewAction(text: String) {
-    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.primary,
-        contentColor=MaterialTheme.colorScheme.onPrimary) {
-        Text(text,Modifier.padding(14.dp),fontWeight=FontWeight.Medium)
     }
 }

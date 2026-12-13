@@ -1,6 +1,25 @@
 package io.github.l1zerox.pandora
 
 import java.time.Duration
+import org.json.JSONObject
+
+// Extract only public metadata. In particular, do not print the signed stream URLs.
+internal const val VIDEO_INFO_PREFIX="PANDORA_VIDEO|"
+internal const val VIDEO_INFO_TEMPLATE="before_dl:$VIDEO_INFO_PREFIX%(.{id,title,duration,thumbnail})j"
+
+/** Only a single known YouTube ID can skip discovery. Sections still need duration before transfer. */
+internal fun Video.resolveDuringTransfer(p: Preferences): Boolean =
+    !resolved && !p.saveRange.enabled && youtubeVideoId(url) != null
+
+internal fun Video.withTransferInfo(line: String): Video? {
+    if(!line.startsWith(VIDEO_INFO_PREFIX)) return null
+    val expected=youtubeVideoId(url) ?: return null
+    val fields=runCatching { JSONObject(line.removePrefix(VIDEO_INFO_PREFIX)) }.getOrNull() ?: return null
+    if(fields.optString("id") != expected) return null
+    val name=fields.optString("title").takeUnless { it.isBlank() || it=="null" } ?: return null
+    val image=fields.optString("thumbnail").takeIf { it.startsWith("https://") }.orEmpty()
+    return withMetadata(Video(key,url,name,"Youtube",parsedDuration(fields.optString("duration")),image))
+}
 
 internal fun positiveDuration(value: Double?): Double? = value?.takeIf { it.isFinite() && it > 0 }
 

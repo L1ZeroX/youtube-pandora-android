@@ -50,6 +50,14 @@ internal fun ScreenState.withoutSavedDownloads(): ScreenState {
 
 internal data class TransferProgress(val fraction: Float?, val speed: String, val eta: Double?, val detail: String)
 private fun number(value: String) = value.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+internal fun ScreenState.editVideo(key: String, transform: (Video) -> Video): ScreenState {
+    val index=videos.indexOfFirst { it.key == key }
+    if(index < 0) return this
+    val updated=transform(videos[index])
+    if(updated == videos[index]) return this
+    return copy(videos=videos.toMutableList().apply { set(index,updated) })
+}
+
 internal fun byteText(bytes: Double): String {
     val units=listOf("B","KiB","MiB","GiB","TiB")
     var value=bytes; var unit=0

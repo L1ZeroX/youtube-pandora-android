@@ -56,7 +56,10 @@ class Engine(private val context: Context, private val progress: (String, Float?
         addOption("--no-colors"); addOption("--newline"); addOption("--no-mtime")
         addOption("--match-filter", "!is_live & !is_upcoming")
     }
-    private fun execute(request: YoutubeDLRequest, onAudio: ((String)->Unit)? = null, range: ResolvedSaveRange? = null): String {
+    private fun isTransferReport(line: String) = line.startsWith(AUDIO_SELECTION_PREFIX) ||
+        line.startsWith(AUDIO_FILE_PREFIX) || line.startsWith(VIDEO_INFO_PREFIX)
+
+    private fun execute(request: YoutubeDLRequest, onReport: ((String)->Unit)? = null, range: ResolvedSaveRange? = null): String {
         check()
         val lateStopHandled=AtomicBoolean(false)
         return YoutubeDL.execute(request, id) { percent, eta, line ->
@@ -65,7 +68,8 @@ class Engine(private val context: Context, private val progress: (String, Float?
                 if(lateStopHandled.compareAndSet(false,true)) stopProcesses()
                 return@execute
             }
-            if(line.trimStart().startsWith(AUDIO_SELECTION_PREFIX) || line.startsWith(AUDIO_FILE_PREFIX)) { onAudio?.invoke(line); return@execute }
+            val trimmed=line.trimStart()
+            if(isTransferReport(trimmed)) { onReport?.invoke(trimmed); return@execute }
             if(line.trimStart().startsWith("{")) return@execute
             if (range != null && '=' in line && line.substringBefore('=').all { it.isLetterOrDigit() || it == '_' }) {
                 if (line.startsWith("out_time_us=")) {
@@ -81,7 +85,7 @@ class Engine(private val context: Context, private val progress: (String, Float?
                 line.take(300) + if(eta >= 0) " · 残り ${durationText(eta.toDouble())}" else "")
         }.also { response ->
             check()
-            if(onAudio != null) response.out.lineSequence().filter { it.trimStart().startsWith(AUDIO_SELECTION_PREFIX) || it.startsWith(AUDIO_FILE_PREFIX) }.forEach(onAudio)
+            if(onReport != null) response.out.lineSequence().map { it.trimStart() }.filter(::isTransferReport).forEach(onReport)
             if(response.err.isNotBlank()) AppLog.info("yt-dlp診断",response.err)
         }.out
     }
@@ -121,7 +125,17 @@ class Engine(private val context: Context, private val progress: (String, Float?
         try {
             var selectedAudio: AudioDecision? = null
             var selectedSource: File? = null
-            fun reportAudio(line: String) {
+            var media=video
+            val resolveInline=video.resolveDuringTransfer(preferences)
+            fun reportTransfer(line: String) {
+                if(line.startsWith(VIDEO_INFO_PREFIX)) {
+                    if(resolveInline && !media.resolved) {
+                        media=video.withTransferInfo(line) ?: return
+                        Store.edit(video.key) { it.withMetadata(media) }
+                        Store.save()
+                    }
+                    return
+                }
                 if(line.startsWith(AUDIO_FILE_PREFIX)) { selectedSource=selectedAudioSource(work,line); return }
                 val decision=parseAudioSelection(line) ?: return
                 if(decision == selectedAudio) return
@@ -140,12 +154,20 @@ class Engine(private val context: Context, private val progress: (String, Float?
                 addOption("-S", "res,fps,vcodec:h264,acodec:aac")
                 addOption("-o", File(work,if(preferences.preferJapaneseAudio) AUDIO_OUTPUT_NAME else "source.%(ext)s").absolutePath)
                 addOption("--merge-output-format", "mkv")
-                addTransferOptions(range, preferences.format)
+                addTransferOptions(range,preferences.format,preferences.concurrentFragments)
+                if(resolveInline) addOption("--print",VIDEO_INFO_TEMPLATE)
                 // Observe the chosen audio even with priority off; observation never changes -f.
                 addAudioSelectionOptions()
                 addOption("--progress-template","download:PANDORA_PROGRESS|%(progress.status)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s")
             }
-            execute(req,::reportAudio,range)
+            execute(req,::reportTransfer,range)
+            }
+            if(resolveInline && !media.resolved) {
+                // Older extractors may omit the before_dl fields. Retain the previous lookup as a fallback.
+                val found=discover(video.url,false).firstOrNull() ?: error("動画情報を取得できませんでした。")
+                media=video.withMetadata(found)
+                Store.edit(video.key) { it.withMetadata(media) }
+                Store.save()
             }
             if(preferences.preferJapaneseAudio && selectedAudio == null) {
                 val label="音声の言語を判別できず、通常の取得結果を使用"
@@ -164,7 +186,7 @@ class Engine(private val context: Context, private val progress: (String, Float?
             val audio = list.firstOrNull { it.optString("codec_type") == "audio" }
             val duration = parsedDuration(metadata.optJSONObject("format")?.optString("duration"))
                 ?: parsedDuration(audio?.optString("duration")) ?: parsedDuration(visual?.optString("duration"))
-                ?: (if (range == null) positiveDuration(video.duration) else range.duration) ?: 0.0
+                ?: (if (range == null) positiveDuration(media.duration) else range.duration) ?: 0.0
             if(range == null && duration > 0) {
                 Store.edit(video.key) { if(mediaIdentity(it.url) == mediaIdentity(video.url)) it.copy(duration=duration) else it }
                 Store.save()
@@ -179,7 +201,7 @@ class Engine(private val context: Context, private val progress: (String, Float?
             if(preferences.format == "MP3") {
                 require(audio != null) { "音声がない動画です。" }
                 progress("変換中",null,"アルバムアートを準備しています…")
-                val cover=prepareMp3Artwork(context,video,preferences,work)
+                val cover=prepareMp3Artwork(context,media,preferences,work)
                 attachedCover=cover != null
                 check()
                 args += mp3EncodingArgs(preferences.audio,cover?.absolutePath)
@@ -239,12 +261,12 @@ class Engine(private val context: Context, private val progress: (String, Float?
             check()
             val format=preferences.format
             progress("端末へ保存中",null,saveLocationLabel(format,folder))
-            val name="${safeName(video.title)} [${safeName(video.key.substringAfter(':'))}]${range?.fileSuffix().orEmpty()}.${format.lowercase()}"
+            val name="${safeName(media.title)} [${safeName(media.key.substringAfter(':'))}]${range?.fileSuffix().orEmpty()}.${format.lowercase()}"
             val uri=if(folder == null) publish(output,name,format) else {
                 check()
                 writeFolderDownload(context,folder,name,format,{ copySavedMedia(output,it,::check) }) { document ->
                     check()
-                    SavedDownloads.record(video,format,document.toString(),preferences.saveRange.identity(),folderFile=name)
+                    SavedDownloads.record(media,format,document.toString(),preferences.saveRange.identity(),folderFile=name)
                 }.also { AppLog.info("保存","書き込み完了 / $it") }
             }
             if(preferences.format == "MP4" && autoDubbedMetadataArgs(selectedAudio,audio != null).isNotEmpty()) {

@@ -6,6 +6,16 @@ import java.io.File
 import java.util.concurrent.CancellationException
 
 class TransferStateTest {
+    @Test fun repeatedProgressPreservesQueueAndStatusChangesReplaceOnlyOneItem() {
+        val state=ScreenState(videos=List(500) { Video(it.toString(),"https://example.com/$it","Video $it") })
+        assertSame(state,state.editVideo("absent") { fail("unknown key"); it })
+        assertSame(state,state.editVideo("321") { it.copy(status="待機中") })
+        val changed=state.editVideo("321") { it.copy(status="変換中") }
+        assertEquals("変換中",changed.videos[321].status)
+        assertEquals("待機中",state.videos[321].status)
+        assertSame(state.videos[322],changed.videos[322])
+    }
+
     @Test fun publishedDownloadsLeaveQueueWithoutRemovingUnfinishedItemsOrCounters() {
         val saved=Video("saved","https://example.com/saved","Saved",status="完了",savedUri="content://media/1")
         val pending=listOf("待機中","失敗","一時停止","キャンセル","変換中").mapIndexed { i,status ->

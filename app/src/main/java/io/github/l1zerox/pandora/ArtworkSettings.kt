@@ -60,24 +60,23 @@ internal fun ArtworkSettings(p: Preferences, busy: Boolean) {
             else { error=""; pendingUri=uri.toString() }
         }
     }
-    Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(10.dp)) {
-        Text("アルバムアート · 選択中: ${p.artworkMode}",Modifier.padding(horizontal=12.dp,vertical=8.dp),
-            color=MaterialTheme.colorScheme.onPrimaryContainer,fontSize=14.sp,fontWeight=FontWeight.Bold)
-    }
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected=p.artworkMode == "サムネイル",onClick={choose("サムネイル")},enabled=!busy && !loading,
-            modifier=Modifier.weight(1f),label={Text("サムネイル")},leadingIcon=if(p.artworkMode == "サムネイル") ({Text("✓")}) else null)
-        FilterChip(selected=p.artworkMode == "ギャラリー",onClick={picker.launch(arrayOf("image/*"))},enabled=!busy && !loading,
-            modifier=Modifier.weight(1f),label={Text("ギャラリーから選ぶ")},leadingIcon=if(p.artworkMode == "ギャラリー") ({Text("✓")}) else null)
+    HorizontalDivider(color=MaterialTheme.colorScheme.onSurface.copy(alpha=.08f))
+    Text("アルバムアート",fontSize=15.sp,fontWeight=FontWeight.Bold)
+    val modes=listOf("サムネイル","ギャラリー","なし")
+    ChoiceStrip(modes,modes.indexOf(p.artworkMode),!busy && !loading) { index ->
+        if(modes[index] == "ギャラリー") picker.launch(arrayOf("image/*")) else choose(modes[index])
     }
     if(p.artworkMode == "ギャラリー" && p.artworkImage.isNotBlank()) {
         AsyncImage(model=File(p.artworkImage),contentDescription="選択したアルバムアート",
             modifier=Modifier.fillMaxWidth().height(140.dp).border(2.dp,MaterialTheme.colorScheme.primary,RoundedCornerShape(12.dp))
                 .clip(RoundedCornerShape(12.dp)).padding(6.dp),contentScale=ContentScale.Fit)
     }
-    FilterChip(selected=p.artworkMode == "なし",onClick={choose("なし")},enabled=!busy && !loading,
-        label={Text("アートワークなし")},leadingIcon=if(p.artworkMode == "なし") ({Text("✓")}) else null)
-    Text(if(loading) "画像を保存中…" else "ギャラリー画像は位置・拡大を調整して正方形に切り抜けます。サムネイルは動画ごと、選んだ画像は次に保存するMP3すべてに適用します。",fontSize=12.sp)
+    Text(when {
+        loading -> "画像を保存中…"
+        p.artworkMode=="ギャラリー" -> "選んだ画像をすべてのMP3に使います。もう一度タップして変更できます。"
+        p.artworkMode=="なし" -> "画像を埋め込まずに保存します。"
+        else -> "動画ごとにサムネイルを使います。"
+    },fontSize=12.sp,lineHeight=18.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error,fontSize=12.sp)
     pendingUri?.let { uri -> key(uri) {
         var bitmap by remember { mutableStateOf<Bitmap?>(null) }

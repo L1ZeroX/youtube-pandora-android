@@ -7,6 +7,13 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 class LogJournalTest {
+    @Test fun longErrorKeepsBothItsMessageAndFinalCauseAfterRedaction() {
+        val log=errorDetail("診断用エラー https://example.org/secret\n"+"at some.Fn()\n".repeat(500)+"Caused by: IO error\nCookie: secret")
+        assertTrue(log.length<=4000)
+        assertTrue(log.contains("診断用エラー"))
+        assertTrue(log.contains("Caused by: IO error"))
+        assertFalse(log.contains("secret"))
+    }
     @get:Rule val temporary = TemporaryFolder()
     @Test fun removesUrlCredentialsQueriesAndAuthorization() {
         val result=cleanLog("失敗 https://user:secret@example.com/private/video?token=abc\nAuthorization: Bearer secret\nCookie: SID=abc\npassword=abc")

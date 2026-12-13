@@ -6,6 +6,16 @@ Windows版と別プロジェクトのAndroid用アプリです。Android 10以�
 
 **[正式版APK v0.5.9](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.9/YoutubePandora-Android-v0.5.9.apk)**
 
+**[ベータ版APK v0.5.10-beta.1](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.1/YoutubePandora-Android-v0.5.10-beta.1.apk)** · [ベータ版の変更点](BETA_RELEASE_NOTES.md)
+
+ベータ版では、リンクの入力、MP4／MP3の切り替え、保存範囲をひとつの画面にまとめました。キューに項目があるときは「保存設定」をタップすると展開できます。「環境設定 → 通信」から分割データの同時取得数を変更できます。初期設定は4並列です。
+
+<img src="docs/beta/launcher.png" width="84" alt="ベータ版アイコン"> <img src="docs/beta/themed.png" width="84" alt="テーマカラーを適用したベータ版アイコン">
+
+<img src="docs/beta/download.png" width="240" alt="ダウンロード画面"> <img src="docs/beta/transfer.png" width="240" alt="通信設定">
+
+正式版v0.5.9からは「環境設定 → ベータ版をダウンロード」で切り替えられます。同じアプリを上書きするため、v0.5.9へは上書きで戻せません。新しい正式版が公開されたら「環境設定 → 更新 → リリース版に戻す」から切り替えられます。
+
 v0.5.9では、保存設定で時間を指定すると、MP4・MP3の指定区間を直接取得します。終了時刻を空欄にすると最後まで保存できます。配信形式によっては先頭の索引や前後のデータも読み込みます。
 
 v0.5.8では、DL管理パネルの待機中と再生の一時停止中に繰り返していた更新を減らしました。タイトルロゴとアイコンの画像も可逆圧縮しました。
@@ -68,7 +78,7 @@ v0.4.25では、バブル終了後の再開ボタン、動画と音楽を分け�
 
 正式版v0.4.37・v0.4.25-beta.11から、同じアプリID・署名、versionCode 77で上書き更新できます。設定・背景・保存ファイル・取り込み済みの曲・アルバム等を引き継ぎます。ベータ版を利用中なら環境設定の「リリース版に戻す」、正式版なら「新しいバージョンを確認」から取得できます。[更新内容](RELEASE_NOTES.md)・[検証状況](VALIDATION.md)。
 
-旧ベータ版v0.4.25-beta.11の内容は正式版に統合されています。[ベータ版の履歴](BETA_RELEASE_NOTES.md)。
+旧ベータ版v0.4.25-beta.11の内容は正式版に統合されています。[旧ベータ版の履歴](https://github.com/L1ZeroX/youtube-pandora-android/releases/tag/v0.4.25-beta.11)。
 
 v0.4.23ではライブラリーの細い再生バーと音楽画面の丸いつまみを「│」形に変更しました。つまみをバーの中央に揃え、バーの描画と操作位置を同じSliderStateに統一しています。曲が変わると古いドラッグを終了し、表示時刻とシーク先の計算も揃えました。色はサムネイルに同期します。
 

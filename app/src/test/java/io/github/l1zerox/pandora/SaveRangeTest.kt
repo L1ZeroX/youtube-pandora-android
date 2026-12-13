@@ -49,8 +49,22 @@ class SaveRangeTest {
         }
         assertNull(resolveSaveRange(SaveRange(false,30,90),10.0))
     }
-    private fun transferOptions(range: ResolvedSaveRange?, format: String = "MP4") =
-        YoutubeDLRequest("https://example.com/video").apply { addTransferOptions(range, format) }.buildCommand().dropLast(1)
+    private fun transferOptions(range: ResolvedSaveRange?, format: String = "MP4", fragments: Int = Preferences().concurrentFragments) =
+        YoutubeDLRequest("https://example.com/video").apply { addTransferOptions(range,format,fragments) }.buildCommand().dropLast(1)
+
+    @Test fun parallelismIsBoundedAndSectionsRemainIndependent() {
+        for(format in listOf("MP4","MP3")) {
+            for((setting,expected) in listOf(1 to "1", 4 to "4", 8 to "8", 0 to "4", -1 to "4", 100 to "4")) {
+                val full=transferOptions(null,format,setting)
+                assertTrue(full.contains("--concurrent-fragments"))
+                assertEquals(expected,full[full.indexOf("--concurrent-fragments")+1])
+                val section=transferOptions(ResolvedSaveRange(15.0,30.0),format,setting)
+                assertFalse(section.contains("--concurrent-fragments"))
+                assertFalse(section.contains("--progress-delta"))
+                assertTrue(section.contains("--download-sections"))
+            }
+        }
+    }
 
     @Test fun seeksRemoteInputsOnceAndLimitsOutputWithoutSeekingTheClipOrAlbumArt() {
         val range=resolveSaveRange(SaveRange(true,30,90),100.0)!!
@@ -66,7 +80,7 @@ class SaveRangeTest {
         assertEquals(listOf("-map_chapters","-1"),ResolvedSaveRange(30.0,null).outputArgs())
     }
     @Test fun wholeDownloadResumesAndPartialDownloadsUseAbsoluteEndOrInfinity() {
-        assertEquals(listOf("--continue"),transferOptions(null))
+        assertEquals(listOf("--continue","--concurrent-fragments","4","--progress-delta","0.2"),transferOptions(null))
         assertTrue(transferOptions(ResolvedSaveRange(0.0,30.0)).contains("*0-30.000000"))
         val open=transferOptions(resolveSaveRange(SaveRange(true,65),null))
         assertTrue(open.contains("*65-inf"))

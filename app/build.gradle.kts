@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.l1zerox.pandora"
         minSdk = 29
         targetSdk = 36
-        versionCode = if(betaBuild) 63 else 93
-        versionName = if(betaBuild) "0.4.25-beta.11" else "0.5.9"
+        versionCode = if(betaBuild) 94 else 93
+        versionName = if(betaBuild) "0.5.10-beta.1" else "0.5.9"
         buildConfigField("boolean", "BETA", betaBuild.toString())
         manifestPlaceholders["appLabel"] = "Youtube Pandora!"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
@@ -26,6 +26,10 @@ android {
         resources.excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
     }
     buildTypes { release { isMinifyEnabled = false } }
+    if(betaBuild) {
+        sourceSets.getByName("debug").res.srcDir("src/beta/res")
+        sourceSets.getByName("release").res.srcDir("src/beta/res")
+    }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 dependencies {
