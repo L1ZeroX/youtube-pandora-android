@@ -105,13 +105,17 @@ fun PandoraScreen(artworkRequested: Boolean = false, onArtworkClosed: ()->Unit =
     var preview by remember { mutableStateOf<Video?>(null) }
     var error by remember { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
-    fun pasteLinks() {
-        if(s.busy) return
-        runCatching {
+    fun pasteLinks(): Boolean {
+        if(s.busy) return false
+        return runCatching {
             val copied = clipboard.getText()?.text
             require(!copied.isNullOrBlank()) { "クリップボードにテキストがありません。リンクをコピーしてからお試しください。" }
             text = appendClipboardText(text,copied)
-        }.onFailure { error = it.message ?: "クリップボードを読み取れませんでした。" }
+            true
+        }.getOrElse {
+            error = it.message ?: "クリップボードを読み取れませんでした。"
+            false
+        }
     }
     var pending by remember { mutableStateOf<Intent?>(null) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -134,7 +138,7 @@ fun PandoraScreen(artworkRequested: Boolean = false, onArtworkClosed: ()->Unit =
     val colors = if(p.dark) darkColorScheme(primary=animatedAccent,onPrimary=Color.White,
         background=appBackgroundColor(true),surface=appSurfaceColor(true)) else lightColorScheme(primary=animatedAccent,onPrimary=Color.White,
         background=appBackgroundColor(false),surface=appSurfaceColor(false))
-    MaterialTheme(colorScheme=colors) {
+    PandoraUiTheme(colors,p.uiMotion) {
         DownloadScreen(s,bitmap,text,logSnapshot.errors,
             onText={text=it},onPaste=::pasteLinks,onFetch={start("FETCH")},
             onBubble={

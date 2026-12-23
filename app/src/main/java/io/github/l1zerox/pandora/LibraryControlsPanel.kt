@@ -75,15 +75,18 @@ internal fun rememberLibraryControlsPull(expanded: Boolean, atTop: ()->Boolean, 
 internal fun LibraryActionTabs(selected: LibraryActionTab, accent: Color, onSelect: (LibraryActionTab)->Unit) {
     val foreground=LocalContentColor.current
     val tabShape=RoundedCornerShape(10.dp)
+    val count=LibraryActionTab.entries.size
+    val position=selectionPosition(selected.ordinal,count)
+    val settled=position.atTarget(selected.ordinal)
     Row(Modifier.fillMaxWidth().selectableGroup()
-        .background(foreground.copy(alpha=.08f),RoundedCornerShape(13.dp)).padding(3.dp)) {
+        .background(foreground.copy(alpha=.08f),RoundedCornerShape(13.dp)).padding(3.dp)
+        .selectionTrack(position,count,settled,10.dp,accent,Color.White)) {
         LibraryActionTab.entries.forEach { tab ->
             val active=selected == tab
             Box(Modifier.weight(1f).heightIn(min=48.dp).clip(tabShape)
-                .background(if(active) accent else Color.Transparent)
                 .selectable(selected=active,role=Role.Tab,onClick={onSelect(tab)}),
                 contentAlignment=Alignment.Center) {
-                Text(tab.label,color=if(active) Color.White else foreground,style=MaterialTheme.typography.labelLarge)
+                Text(tab.label,color=if(active && settled) Color.White else foreground,style=MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -173,8 +176,8 @@ internal fun LibraryControlsPanel(expanded: Boolean, summary: String, onExpanded
                 }) {
             Text(if(expanded) "操作を隠す" else "操作を表示",fontSize=13.sp)
             Text(summary,Modifier.weight(1f).padding(horizontal=8.dp),fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-            Canvas(Modifier.size(16.dp)) {
-                val middle=if(expanded) size.height*.35f else size.height*.65f
+            Canvas(Modifier.size(16.dp).disclosureArrow(expanded)) {
+                val middle=size.height*.65f
                 val edge=size.height-middle
                 drawLine(foreground,Offset(size.width*.2f,edge),Offset(size.width*.5f,middle),2.dp.toPx(),StrokeCap.Round)
                 drawLine(foreground,Offset(size.width*.5f,middle),Offset(size.width*.8f,edge),2.dp.toPx(),StrokeCap.Round)

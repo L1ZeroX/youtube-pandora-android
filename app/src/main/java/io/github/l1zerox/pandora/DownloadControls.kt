@@ -25,6 +25,7 @@ internal enum class DownloadIcon(path: String) {
     Library("M3 5v14 M8 5v14 M12 6l5-1 4 13-5 1z"),
     Link("M9.5 14.5l5-5 M10 7l2.5-2.5a5 5 0 0 1 7 7L17 14 M14 17l-2.5 2.5a5 5 0 0 1-7-7L7 10"),
     Paste("M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2 M9 3h6l1 4H8z M9 14h6 M12 11v6"),
+    Check("M4 12.5l5 5L20 6.5"),
     Next("M4 12h16 M14 6l6 6-6 6"),
     Close("M6 6l12 12 M6 18L18 6"),
     Video("M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2Z M10 9l5 3-5 3Z"),
@@ -61,17 +62,19 @@ internal fun accentInk(): Color {
 internal fun ChoiceStrip(labels: List<String>, selected: Int, enabled: Boolean = true,
     icons: List<DownloadIcon> = emptyList(), onPick: (Int)->Unit) {
     val colors=MaterialTheme.colorScheme
+    val position=selectionPosition(selected,labels.size)
+    val settled=position.atTarget(selected)
     Row(Modifier.fillMaxWidth().selectableGroup().background(colors.onSurface.copy(alpha=.075f),
-        RoundedCornerShape(16.dp)).padding(4.dp)) {
+        RoundedCornerShape(16.dp)).padding(4.dp)
+        .selectionTrack(position,labels.size,settled,12.dp,colors.primary,colors.onPrimary)) {
         labels.forEachIndexed { index, label ->
             val active=index == selected
             val shape=RoundedCornerShape(12.dp)
             Row(Modifier.weight(1f).clip(shape)
-                .background(if(active) colors.primary else Color.Transparent)
                 .selectable(active,enabled,Role.RadioButton) { onPick(index) }
                 .heightIn(min=42.dp).padding(vertical=6.dp),
                 horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-                val ink=if(active) colors.onPrimary else colors.onSurfaceVariant
+                val ink=if(active && settled) colors.onPrimary else colors.onSurfaceVariant
                 icons.getOrNull(index)?.let { Mark(it,18,ink); Spacer(Modifier.width(6.dp)) }
                 Text(label,color=ink,fontWeight=if(active) FontWeight.Bold else FontWeight.Medium,
                     fontSize=14.sp,lineHeight=18.sp)

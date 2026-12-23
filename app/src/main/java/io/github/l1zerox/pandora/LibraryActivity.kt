@@ -64,7 +64,7 @@ class LibraryActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars=!state.preferences.dark
                 }
             }
-            MaterialTheme(colorScheme=if(state.preferences.dark) darkColorScheme() else lightColorScheme()) {
+            PandoraUiTheme(if(state.preferences.dark) darkColorScheme() else lightColorScheme(),state.preferences.uiMotion) {
                 LibraryScreen(state.preferences) { finish() }
             }
         }

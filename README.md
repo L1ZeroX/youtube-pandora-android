@@ -6,7 +6,9 @@ Windows版と別プロジェクトのAndroid用アプリです。Android 10以�
 
 **[正式版APK v0.5.9](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.9/YoutubePandora-Android-v0.5.9.apk)**
 
-**[ベータ版APK v0.5.10-beta.2](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.2/YoutubePandora-Android-v0.5.10-beta.2.apk)** · [ベータ版の変更点](BETA_RELEASE_NOTES.md)
+**[ベータ版APK v0.5.10-beta.3](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.3/YoutubePandora-Android-v0.5.10-beta.3.apk)** · [ベータ版の変更点](BETA_RELEASE_NOTES.md)
+
+ベータ版では、MP4／MP3やライブラリーの操作タブをタップすると、選択色が移動します。リンクを貼り付けると、ボタンに短くチェックが出ます。「環境設定」→「外観」→「UIアニメーション」で今回追加した動きをオフにできます。[動きをプレビューする（GIF）](docs/beta/motion.gif)
 
 バブルでは、待機中に形式と保存範囲を選び、ダウンロード中に進捗や残り時間を確認できます。保存範囲をオンにすると、開始・終了の画像と選択した長さを表示します。バーをタップするか、左右のつまみで大まかに選び、「−1秒」「＋1秒」で微調整できます。画像は一定間隔のプレビューです。
 

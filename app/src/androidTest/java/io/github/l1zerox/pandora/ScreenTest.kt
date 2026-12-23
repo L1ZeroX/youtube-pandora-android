@@ -14,6 +14,27 @@ import java.io.File
 
 class ScreenTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
+    @Test fun appearanceSwitchIsBetaOnlyAndPersists() {
+        val original=Store.state.value
+        val prefs=screen.activity.getSharedPreferences("pandora",0)
+        try {
+            screen.runOnIdle { AppUpdates.dismiss(); Store.state.value=ScreenState() }
+            screen.onNodeWithText("環境設定").performClick()
+            val toggle=screen.onNodeWithText("UIアニメーション")
+            if(!BuildConfig.BETA) {
+                toggle.assertDoesNotExist()
+                return
+            }
+            toggle.performScrollTo().assertIsOn().performClick()
+            screen.onNodeWithText("閉じる").performClick()
+            screen.runOnIdle {
+                org.junit.Assert.assertFalse(org.json.JSONObject(prefs.getString("preferences","{}")!!).getBoolean("uiMotion"))
+            }
+            screen.onNodeWithText("環境設定").performClick()
+            toggle.assertIsOff().performClick().assertIsOn()
+        } finally { screen.runOnIdle { Store.state.value=original; Store.save() } }
+    }
+
     @Test fun transferModePersistsWithoutRewritingTheQueueAndLocksWhileBusy() {
         val original=Store.state.value
         val prefs=screen.activity.getSharedPreferences("pandora",0)

@@ -9,7 +9,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -49,12 +48,14 @@ internal fun SaveOptions(p: Preferences, busy: Boolean, image: Boolean, onRange:
     val colors=MaterialTheme.colorScheme
     val video=p.format=="MP4"
     var expanded by rememberSaveable { mutableStateOf(false) }
-    Panel(image,p.glass) {
+    // https://animate-ui.com/docs/primitives/base-ui/accordion
+    // Resize the existing panel without keeping stale, clickable settings during exit.
+    Panel(image,p.glass,animateSize=true) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text("保存設定",fontWeight=FontWeight.Bold,fontSize=17.sp,modifier=Modifier.weight(1f))
             Row(Modifier.clickable { expanded=!expanded }.heightIn(min=40.dp),verticalAlignment=Alignment.CenterVertically) {
                 Text(if(expanded) "詳細を閉じる" else "詳細設定",color=accentInk(),fontSize=13.sp)
-                Box(Modifier.rotate(if(expanded) 180f else 0f)) { Mark(DownloadIcon.Down,18,accentInk()) }
+                Box(Modifier.disclosureArrow(expanded)) { Mark(DownloadIcon.Down,18,accentInk()) }
             }
         }
         ChoiceStrip(listOf("動画 MP4","音声 MP3"),if(video) 0 else 1,!busy,

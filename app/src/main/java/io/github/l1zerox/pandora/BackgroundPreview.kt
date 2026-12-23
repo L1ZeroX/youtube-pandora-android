@@ -131,7 +131,7 @@ private fun BackgroundSample(bitmap: Bitmap?, p: Preferences, screenSize: IntSiz
                     Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement=Arrangement.spacedBy(14.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                         DownloadHeader({},{},{})
-                        LinkPanel("",p,true,bitmap != null,{},{},{})
+                        LinkPanel("",p,true,bitmap != null,{},{false},{})
                         SaveOptions(p,false,bitmap != null,{},{})
                     }
                 }

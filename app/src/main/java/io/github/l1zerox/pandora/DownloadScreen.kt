@@ -1,6 +1,8 @@
 package io.github.l1zerox.pandora
 
 import android.graphics.Bitmap
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,17 +22,21 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun DownloadScreen(
     state: ScreenState, wallpaper: Bitmap?, text: String, errors: Int,
-    onText: (String)->Unit, onPaste: ()->Unit, onFetch: ()->Unit,
+    onText: (String)->Unit, onPaste: ()->Boolean, onFetch: ()->Unit,
     onBubble: ()->Unit, onSettings: ()->Unit, onLibrary: ()->Unit,
     onRange: ()->Unit, onFolder: ()->Unit, onPreview: (Video)->Unit,
     onLogs: ()->Unit, onDownload: (Boolean)->Unit, onControl: (String)->Unit
@@ -131,7 +137,7 @@ private fun HeaderAction(label: String, icon: DownloadIcon, action: ()->Unit) {
 
 @Composable
 internal fun LinkPanel(text: String, p: Preferences, enabled: Boolean, image: Boolean,
-    onChange: (String)->Unit, onPaste: ()->Unit, onFetch: ()->Unit) {
+    onChange: (String)->Unit, onPaste: ()->Boolean, onFetch: ()->Unit) {
     val colors=MaterialTheme.colorScheme
     val actionPadding=PaddingValues(horizontal=6.dp,vertical=11.dp)
     Panel(image,p.glass) {
@@ -150,11 +156,26 @@ internal fun LinkPanel(text: String, p: Preferences, enabled: Boolean, image: Bo
                 cursorColor=accentInk(),unfocusedContainerColor=colors.background.copy(alpha=.55f)))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             val ready=text.isNotBlank()
-            Button(onClick=onPaste,enabled=enabled,modifier=Modifier.weight(1f),
+            // Only a successful paste triggers feedback, including on repeated taps.
+            var pasteCount by remember { mutableIntStateOf(0) }
+            val confirmed=pasteCount>0 && ready
+            LaunchedEffect(pasteCount,ready) {
+                if(pasteCount>0) {
+                    if(ready) delay(1250)
+                    pasteCount=0
+                }
+            }
+            Button(onClick={ pasteCount=if(onPaste() && BuildConfig.BETA) pasteCount+1 else 0 },
+                enabled=enabled,modifier=Modifier.weight(1f).semantics {
+                    if(confirmed) {
+                        stateDescription="貼り付けました"
+                        liveRegion=LiveRegionMode.Polite
+                    }
+                },
                 shape=RoundedCornerShape(14.dp),contentPadding=actionPadding,
                 colors=if(ready) ButtonDefaults.buttonColors(containerColor=colors.primary.copy(alpha=.16f),
                     contentColor=accentInk()) else ButtonDefaults.buttonColors()) {
-                Mark(DownloadIcon.Paste,18)
+                PasteMark(confirmed)
                 Spacer(Modifier.width(6.dp))
                 Text("リンクを追加",fontWeight=FontWeight.SemiBold)
             }
@@ -170,13 +191,26 @@ internal fun LinkPanel(text: String, p: Preferences, enabled: Boolean, image: Bo
     }
 }
 
+// Visual reference: https://animate-ui.com/docs/vue/primitives/animate-ui/copy-button
 @Composable
-internal fun Panel(image: Boolean, glass: Float, content: @Composable ColumnScope.()->Unit) {
+private fun PasteMark(confirmed: Boolean) {
+    val icon=if(confirmed) DownloadIcon.Check else DownloadIcon.Paste
+    if(LocalUiMotion.current) {
+        AnimatedContent(icon,transitionSpec={
+            (fadeIn(tween(135))+scaleIn(tween(155),initialScale=.64f)) togetherWith
+                (fadeOut(tween(90))+scaleOut(tween(90),targetScale=.65f))
+        },label="paste-confirmation") { Mark(it,18) }
+    } else Mark(icon,18)
+}
+
+@Composable
+internal fun Panel(image: Boolean, glass: Float, animateSize: Boolean=false, content: @Composable ColumnScope.()->Unit) {
     val colors=MaterialTheme.colorScheme
     Surface(modifier=Modifier.widthIn(max=620.dp).fillMaxWidth(),shape=RoundedCornerShape(22.dp),
         border=BorderStroke(1.dp,colors.onSurface.copy(alpha=if(image) .16f else .08f)),
         color=colors.surface.copy(alpha=if(image) 1-glass else 1f),contentColor=colors.onSurface) {
-        Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
+        val size=if(animateSize && LocalUiMotion.current) Modifier.animateContentSize(tween(220)) else Modifier
+        Column(Modifier.padding(15.dp).then(size),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
     }
 }
 

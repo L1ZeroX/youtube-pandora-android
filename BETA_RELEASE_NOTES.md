@@ -1,3 +1,19 @@
+# Youtube Pandora! Android v0.5.10-beta.3
+
+[ベータ版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.3/YoutubePandora-Android-v0.5.10-beta.3.apk) · [動きを見る（GIF）](https://raw.githubusercontent.com/L1ZeroX/youtube-pandora-android/v0.5.10-beta.3/docs/beta/motion.gif)
+
+## 操作に合わせて動くUIを試せます
+
+- MP4／MP3、アルバムアート、環境設定のタブ、ライブラリーの「探す・追加・管理」で、選択色がタップした項目まで滑ります。移動中もすぐに選び直せます。
+- 「詳細設定」を開閉すると、矢印が回転し、保存設定のパネルの高さが変わります。
+- 「リンクを追加」で貼り付けに成功すると、クリップボードのアイコンが約1秒間チェックに変わります。
+
+初期設定はオンです。「環境設定」→「外観」→「UIアニメーション」でオフにできます。Android側でアニメーションを無効にしている場合も即座に切り替わります。
+
+v0.5.10-beta.2と正式版v0.5.9からの差分更新に対応しています。ベータ版は同じアプリに上書きされます。インストール後はv0.5.9に上書きで戻せません。[検証状況](VALIDATION.md)
+
+---
+
 # Youtube Pandora! Android v0.5.10-beta.2
 
 [ベータ版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.2/YoutubePandora-Android-v0.5.10-beta.2.apk)
