@@ -6,7 +6,9 @@ Windows版と別プロジェクトのAndroid用アプリです。Android 10以�
 
 **[正式版APK v0.5.9](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.9/YoutubePandora-Android-v0.5.9.apk)**
 
-**[ベータ版APK v0.5.10-beta.3](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.3/YoutubePandora-Android-v0.5.10-beta.3.apk)** · [ベータ版の変更点](BETA_RELEASE_NOTES.md)
+**[ベータ版APK v0.5.10-beta.4](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.4/YoutubePandora-Android-v0.5.10-beta.4.apk)** · [ベータ版の変更点](BETA_RELEASE_NOTES.md)
+
+音楽の再生中は、ジャケットに合わせた2色の光が縁をゆっくり巡ります。音楽の全画面プレイヤーで右上の「⋮」→「ジャケットの光」を切り替えられます。[再生画面のプレビュー（GIF）](docs/beta/artwork-glow.gif)
 
 ベータ版では、MP4／MP3やライブラリーの操作タブをタップすると、選択色が移動します。リンクを貼り付けると、ボタンに短くチェックが出ます。「環境設定」→「外観」→「UIアニメーション」で今回追加した動きをオフにできます。[動きをプレビューする（GIF）](docs/beta/motion.gif)
 

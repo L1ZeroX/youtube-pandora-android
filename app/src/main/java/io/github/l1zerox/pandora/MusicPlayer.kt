@@ -29,6 +29,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +64,11 @@ internal fun musicPalette(source: Color?, artworkBackground: Boolean = false): M
 internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?, source: Color?, error: String,
     onBack: ()->Unit, onStop: ()->Unit, onShuffle: ((String,MusicShuffleScope)->Unit)? = null, shuffleBusy: Boolean = false) {
     val transport=rememberMusicPlayback(player)
+    val advancing by remember(transport) { derivedStateOf { transport.state.advancing } }
+    val store=Store.state.collectAsStateWithLifecycle()
+    val preferences by remember(store) { derivedStateOf { store.value.preferences } }
+    val motion=uiMotionEnabled(preferences.uiMotion)
+    val glow=motion && preferences.artworkGlow && artwork != null
     val palette=remember(source,artwork != null) { musicPalette(source,artworkBackground=artwork != null) }
     val backdropBounds=remember { mutableStateOf(Rect.Zero) }
     val labelArtwork by key(artwork) {
@@ -105,6 +112,15 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
                         DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                             DropdownMenuItem(text={Text("再生リスト")},onClick={menu=false; queue=true})
                             DropdownMenuItem(text={Text("スリープタイマー")},onClick={menu=false; timer=true})
+                            if(BuildConfig.BETA) DropdownMenuItem(
+                                text={Column {
+                                    Text("ジャケットの光")
+                                    if(!motion) Text("アニメーションがオフです",style=MaterialTheme.typography.bodySmall)
+                                }},
+                                modifier=Modifier.semantics { toggleableState=ToggleableState(preferences.artworkGlow) },
+                                trailingIcon={Switch(checked=preferences.artworkGlow,enabled=motion,onCheckedChange=null)},
+                                enabled=motion,
+                                onClick={Store.setArtworkGlow(!preferences.artworkGlow); menu=false})
                             DropdownMenuItem(text={Text("ボタンのエフェクト（実験）")},onClick={menu=false; buttonEffects=true})
                             DropdownMenuItem(text={Text("停止")},enabled=player != null,onClick={menu=false; onStop()})
                         }
@@ -112,8 +128,10 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
                 }
                 if(wide) Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(24.dp)) {
-                    Column(Modifier.width(artSize).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
-                        MusicArtwork(artwork,palette,Modifier.size(artSize))
+                    // Keep both sides of the halo inside the vertical scroll clip.
+                    Column(Modifier.width(artSize).verticalScroll(rememberScrollState())
+                        .padding(vertical=if(glow) 16.dp else 0.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                        MusicArtwork(artwork,palette,Modifier.size(artSize),glow,advancing)
                         MusicAudioDetails(transport.state.uri,labelImage,backdropBounds,Modifier.padding(top=12.dp,bottom=8.dp))
                     }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -123,7 +141,7 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
                 } else {
                     Column(Modifier.padding(vertical=20.dp),horizontalAlignment=Alignment.CenterHorizontally,
                         verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                        MusicArtwork(artwork,palette,Modifier.size(artSize))
+                        MusicArtwork(artwork,palette,Modifier.size(artSize),glow,advancing)
                         MusicAudioDetails(transport.state.uri,labelImage,backdropBounds)
                     }
                     Column(Modifier.fillMaxWidth()) {
@@ -138,8 +156,7 @@ internal fun MusicPlayerScreen(player: Player?, title: String, artwork: Bitmap?,
     }
     if(timer) SleepTimerDialog { timer=false }
     if(buttonEffects) {
-        val settings by Store.state.collectAsStateWithLifecycle()
-        MusicButtonEffectsDialog(MusicButtonEffect.fromId(settings.preferences.musicButtonEffect),palette.accent,
+        MusicButtonEffectsDialog(MusicButtonEffect.fromId(preferences.musicButtonEffect),palette.accent,
             onSelect={Store.musicButtonEffect(it); buttonEffects=false},onDismiss={buttonEffects=false})
     }
     if(queue) MusicQueueSheet(player,transport,palette,artwork,onShuffle,shuffleBusy) { queue=false }
@@ -172,8 +189,9 @@ private fun MusicArtworkBackdrop(artwork: Bitmap) {
 }
 
 @Composable
-private fun MusicArtwork(artwork: Bitmap?, palette: MusicPalette, modifier: Modifier) {
-    Box(modifier.clip(RoundedCornerShape(10.dp)).background(palette.bottom),contentAlignment=Alignment.Center) {
+private fun MusicArtwork(artwork: Bitmap?, palette: MusicPalette, modifier: Modifier, glow: Boolean, advancing: Boolean) {
+    val frame=if(glow) modifier.artworkGlow(palette.accent,advancing) else modifier
+    Box(frame.clip(RoundedCornerShape(10.dp)).background(palette.bottom),contentAlignment=Alignment.Center) {
         if(artwork != null) Image(artwork.asImageBitmap(),"アルバムアート",Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
         else Text("♪",fontSize=80.sp,color=palette.accent)
     }

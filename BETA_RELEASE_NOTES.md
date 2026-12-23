@@ -1,3 +1,17 @@
+# Youtube Pandora! Android v0.5.10-beta.4
+
+[ベータ版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.4/YoutubePandora-Android-v0.5.10-beta.4.apk) · [再生画面を見る（GIF）](https://raw.githubusercontent.com/L1ZeroX/youtube-pandora-android/v0.5.10-beta.4/docs/beta/artwork-glow.gif)
+
+## ジャケットの光
+
+音楽を全画面で再生すると、ジャケットの色に合わせた2つの光が縁を巡ります。曲を一時停止すると光がすっと消えます。ジャケットがない曲では表示しません。
+
+初期設定はオンです。再生画面の右上にある「⋮」→「ジャケットの光」から、この演出だけをオフにできます。「環境設定」→「外観」→「UIアニメーション」またはAndroidのアニメーションがオフの場合も光は表示されません。
+
+v0.5.10-beta.3と正式版v0.5.9からの差分更新に対応しています。ベータ版は同じアプリに上書きされます。インストール後はv0.5.9に上書きで戻せません。[検証状況](VALIDATION.md)
+
+---
+
 # Youtube Pandora! Android v0.5.10-beta.3
 
 [ベータ版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.3/YoutubePandora-Android-v0.5.10-beta.3.apk) · [動きを見る（GIF）](https://raw.githubusercontent.com/L1ZeroX/youtube-pandora-android/v0.5.10-beta.3/docs/beta/motion.gif)

@@ -21,10 +21,14 @@ import androidx.compose.ui.unit.LayoutDirection
 internal val LocalUiMotion=compositionLocalOf { false }
 
 @Composable
-internal fun PandoraUiTheme(colors: ColorScheme, motion: Boolean, content: @Composable ()->Unit) {
+internal fun uiMotionEnabled(motion: Boolean): Boolean {
     val scale=rememberCoroutineScope().coroutineContext[MotionDurationScale]
-    val enabled=BuildConfig.BETA && motion && (scale?.scaleFactor?.let { it>0f } ?: ValueAnimator.areAnimatorsEnabled())
-    CompositionLocalProvider(LocalUiMotion provides enabled) {
+    return BuildConfig.BETA && motion && (scale?.scaleFactor?.let { it>0f } ?: ValueAnimator.areAnimatorsEnabled())
+}
+
+@Composable
+internal fun PandoraUiTheme(colors: ColorScheme, motion: Boolean, content: @Composable ()->Unit) {
+    CompositionLocalProvider(LocalUiMotion provides uiMotionEnabled(motion)) {
         MaterialTheme(colorScheme=colors,content=content)
     }
 }

@@ -43,7 +43,7 @@ internal fun SettingsDialog(p: Preferences,busy: Boolean,page: SettingsPage,onPa
                             SettingsPage.LOOK -> {
                                 SettingsSwitch("ダークモード",p.dark) { Store.preferences(p.copy(dark=it)) }
                                 if(BuildConfig.BETA) SettingsSwitch("UIアニメーション",p.uiMotion,
-                                    description="タブの切り替え、詳細設定の開閉、貼り付けの合図") {
+                                    description="タブの切り替え、詳細設定の開閉、貼り付けの合図、ジャケットの光") {
                                     Store.preferences(p.copy(uiMotion=it))
                                 }
                                 Button(onClick=onBackground,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)) {
