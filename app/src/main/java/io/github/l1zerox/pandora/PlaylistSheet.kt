@@ -33,12 +33,19 @@ internal fun PlaylistSheet(entries: List<LibraryEntry>, onDismiss: () -> Unit,
     val data by LibraryExtras.state.collectAsStateWithLifecycle()
     val catalog = remember(entries) { entries.associateBy { it.uri } }
     val picking = uris.isNotEmpty()
+    val singleSong = uris.singleOrNull()?.let { catalog[it] }?.takeUnless { it.video }
+    val showSpotify = BuildConfig.BETA && (!picking || singleSong!=null)
+    var spotify by rememberSaveable(uris) { mutableStateOf(false) }
     var selected by rememberSaveable(uris) { mutableStateOf<List<String>>(emptyList()) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var rename by rememberSaveable { mutableStateOf<String?>(null) }
     var cover by rememberSaveable { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf("") }
     val pending = selected.toSet().intersect(data.playlists.map { it.id }.toSet())
+    if(spotify && showSpotify) {
+        SpotifySheet(singleSong) { spotify=false }
+        return
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded=true)
     ModalBottomSheet(onDismissRequest=onDismiss,sheetState=sheetState) {
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=16.dp)) {
@@ -46,6 +53,9 @@ internal fun PlaylistSheet(entries: List<LibraryEntry>, onDismiss: () -> Unit,
             if(picking) Text(songTitle.ifBlank { "${uris.size}件を選択中" },maxLines=1,overflow=TextOverflow.Ellipsis,
                 style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick={creating=true}) { Text("＋ 新しいプレイリスト") }
+            if(showSpotify) OutlinedButton(onClick={spotify=true},modifier=Modifier.fillMaxWidth()) {
+                Text("Spotifyで聴く")
+            }
             LazyColumn(Modifier.weight(1f,fill=false)) {
                 items(data.playlists.asReversed(),key={it.id}) { list ->
                     val included = remember(list.uris,uris) { picking && list.uris.toHashSet().containsAll(uris) }

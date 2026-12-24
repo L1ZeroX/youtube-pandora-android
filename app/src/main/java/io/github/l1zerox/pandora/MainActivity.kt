@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
         if(intent?.action == Intent.ACTION_SEND) {
             val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
             val count=Store.receiveShare(text)
-            Toast.makeText(this,if(count > 0) "$count 件をDLキューに追加しました。" else "追加できる新しいURLはありません。",Toast.LENGTH_LONG).show()
+            Toast.makeText(this,shareNotice(text,count),Toast.LENGTH_LONG).show()
         }
     }
 }
@@ -110,7 +110,9 @@ fun PandoraScreen(artworkRequested: Boolean = false, onArtworkClosed: ()->Unit =
         return runCatching {
             val copied = clipboard.getText()?.text
             require(!copied.isNullOrBlank()) { "クリップボードにテキストがありません。リンクをコピーしてからお試しください。" }
-            text = appendClipboardText(text,copied)
+            val filtered = downloadClipboardText(copied)
+            if(filtered!=copied) Toast.makeText(context,SPOTIFY_NO_DOWNLOAD,Toast.LENGTH_SHORT).show()
+            text = appendClipboardText(text,filtered)
             true
         }.getOrElse {
             error = it.message ?: "クリップボードを読み取れませんでした。"

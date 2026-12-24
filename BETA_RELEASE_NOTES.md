@@ -1,3 +1,25 @@
+# Youtube Pandora! Android v0.5.10-beta.6
+
+[ベータ版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.6/YoutubePandora-Android-v0.5.10-beta.6.apk)
+
+## 端末の曲とSpotifyの曲を続けて聴く
+
+「ライブラリー」→「音楽」→「プレイリスト」に「Spotifyで聴く」を追加しました。連続再生にはSpotify公式アプリのプレイリストを使います。
+
+1. Spotifyの「設定とプライバシー」→「アプリとデバイス」で「ローカルのオーディオファイル」をオンにします。[Androidでの設定手順](https://support.spotify.com/jp/article/local-files/)
+2. Spotifyの「マイライブラリ」→「ローカルファイル」から、端末の曲をSpotifyの曲と同じプレイリストに追加します。曲が見つからないときは、パンドラで曲の「＋」→「Spotifyで聴く」→「Musicにコピー」をお試しください。確認後に端末内の対応する音声ファイルを Music/YoutubePandora/ に複製し、元ファイルを残します。
+3. Spotifyでそのリストをパンドラに共有し、表示名を付けて「リンクを保存」を押します。次回は「Spotifyで聴く」の保存済みリンクから開き、Spotifyで再生を押してください。
+
+曲、アルバム、プレイリストのリンクを保存できます。「お気に入りの曲」も直接開けます。パンドラにSpotifyのログイン情報を渡す必要はありません。ライブラリーの自動同期は行いません。
+
+[公式APIの仕様](https://developer.spotify.com/personal/documentation/web-api/concepts/playlists)により、端末の曲の追加はSpotify側で行う必要があります。[Spotifyの開発者ポリシー](https://developer.spotify.com/policy)に沿い、パンドラの再生キューで音源を交互に自動再生する機能は含めていません。
+
+**Spotifyの音源はダウンロードできません。** 共有、クリップボード、URL入力、キューの復元、保存範囲のプレビュー、ダウンロード処理でSpotifyのリンクを除外します。
+
+v0.5.10-beta.5と正式版v0.5.9から差分更新できます。正式版と同じアプリに上書きされるため、更新後はv0.5.9に上書きで戻せません。[検証状況](VALIDATION.md)
+
+---
+
 # Youtube Pandora! Android v0.5.10-beta.5
 
 [ベータ版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.5/YoutubePandora-Android-v0.5.10-beta.5.apk) · [4種類を比較](https://raw.githubusercontent.com/L1ZeroX/youtube-pandora-android/v0.5.10-beta.5/docs/beta/glass-compare.jpg) · [動きを見る（GIF）](https://raw.githubusercontent.com/L1ZeroX/youtube-pandora-android/v0.5.10-beta.5/docs/beta/glass-motion.gif)

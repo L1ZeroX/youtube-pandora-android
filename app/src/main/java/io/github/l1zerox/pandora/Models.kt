@@ -39,6 +39,7 @@ fun durationText(value: Double?): String {
     else "%d:%02d".format(seconds / 60, seconds % 60)
 }
 fun validUrls(text: String): List<String> = text.lines().map(String::trim).filter(String::isNotEmpty).distinct().onEach {
+    checkDownloadSource(it)
     val uri = runCatching { URI(it) }.getOrNull()
     require(uri != null && uri.scheme in listOf("http", "https") && !uri.host.isNullOrBlank() && uri.userInfo == null) {
         "http:// または https:// から始まるURLを1行に1つ入力してください。"
@@ -92,7 +93,8 @@ object Store {
                     error=if(interrupted) "前回の処理中にアプリが終了しました。保存完了は確認できません。ログを確認し、再試行してください。" else v.optString("error"),savedUri=v.optString("savedUri"),resolved=v.optBoolean("resolved",true),audioInfo=v.optString("audioInfo"))
             }
         }.getOrDefault(emptyList())
-        state.value = ScreenState(videos=videos, preferences=preferences).withoutSavedDownloads()
+        state.value = ScreenState(videos=videos.filterNot { isSpotifySource(it.url,it.site) },
+            preferences=preferences).withoutSavedDownloads()
         val interrupted=videos.count { it.error.startsWith("前回の処理中にアプリが終了しました。") }
         if(interrupted > 0) {
             state.value=state.value.copy(message="前回の処理が中断されています。ログを確認し、再試行してください。")
@@ -135,7 +137,7 @@ object Store {
             val videos=appendSharedVideos(s.videos,text)
             added=videos.size-s.videos.size
             s.copy(videos=videos,total=if(s.busy && s.operation == "DOWNLOAD") s.total+added else s.total,
-                message=if(s.busy) s.message else if(added > 0) "$added 件をキューに追加しました。" else "追加できる新しいURLはありません。")
+                message=if(s.busy) s.message else shareNotice(text,added))
         }
         save(); return added
     }

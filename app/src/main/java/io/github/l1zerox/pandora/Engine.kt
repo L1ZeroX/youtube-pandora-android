@@ -54,7 +54,7 @@ class Engine(private val context: Context, private val progress: (String, Float?
     private fun request(url: String) = YoutubeDLRequest(url).apply {
         addOption("--socket-timeout", "20"); addOption("--retries", "3")
         addOption("--no-colors"); addOption("--newline"); addOption("--no-mtime")
-        addOption("--match-filter", "!is_live & !is_upcoming")
+        addOption("--match-filter", downloadSourceFilter)
     }
     private fun isTransferReport(line: String) = line.startsWith(AUDIO_SELECTION_PREFIX) ||
         line.startsWith(AUDIO_FILE_PREFIX) || line.startsWith(VIDEO_INFO_PREFIX)
@@ -90,6 +90,7 @@ class Engine(private val context: Context, private val progress: (String, Float?
         }.out
     }
     fun discover(url: String, playlist: Boolean): List<Video> {
+        checkDownloadSource(url)
         AppLog.info("情報取得","開始 / プレイリスト=$playlist / $url")
         val req = request(url).apply {
             addOption("--dump-single-json"); addOption("--skip-download"); addOption("--flat-playlist")
@@ -113,6 +114,8 @@ class Engine(private val context: Context, private val progress: (String, Float?
         val videoId = json.optString("id")
         val url = if(site.startsWith("youtube",true) && videoId.isNotBlank()) "https://www.youtube.com/watch?v=$videoId"
             else json.optString("webpage_url",json.optString("url",fallback))
+        checkDownloadSource(url,site)
+        checkDownloadSource(json.optString("url"),json.optString("extractor"))
         validUrls(url)
         val thumbnails = json.optJSONArray("thumbnails")
         val thumb = json.optString("thumbnail").ifBlank { thumbnails?.optJSONObject((thumbnails.length()-1).coerceAtLeast(0))?.optString("url") ?: "" }
@@ -121,6 +124,7 @@ class Engine(private val context: Context, private val progress: (String, Float?
             resolved=json.optString("_type") !in listOf("url","url_transparent"))
     }
     fun download(video: Video, preferences: Preferences, workspace: File? = null): String {
+        checkDownloadSource(video.url,video.site)
         // Reject a known out-of-bounds start before spending time downloading the source.
         val range=resolveSaveRange(preferences.saveRange,video.duration)
         if(range != null) AppLog.info("保存範囲","指定区間を直接取得 / ${preferences.saveRange.summary()}")

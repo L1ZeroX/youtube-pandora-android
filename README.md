@@ -6,7 +6,9 @@ Windows版と別プロジェクトのAndroid用アプリです。Android 10以�
 
 **[正式版APK v0.5.9](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.9/YoutubePandora-Android-v0.5.9.apk)**
 
-**[ベータ版APK v0.5.10-beta.5](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.5/YoutubePandora-Android-v0.5.10-beta.5.apk)** · [ベータ版の変更点](BETA_RELEASE_NOTES.md)
+**[ベータ版APK v0.5.10-beta.6](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.6/YoutubePandora-Android-v0.5.10-beta.6.apk)** · [ベータ版の変更点](BETA_RELEASE_NOTES.md)
+
+ベータ版の「ライブラリー」→「音楽」→「プレイリスト」→「Spotifyで聴く」から、保存したリンクや「お気に入りの曲」を開けます。端末の曲も続けて聴くには、Spotifyの[ローカルファイル](https://support.spotify.com/jp/article/local-files/)から同じプレイリストに曲を追加し、Spotifyで再生してください。端末の曲が見つからない場合は、曲の「＋」→「Spotifyで聴く」→「Musicにコピー」で、対応する音声ファイルを端末の Music/YoutubePandora/ に複製できます。パンドラにはSpotifyのリンクと表示名だけを保存します。Spotifyの音源のダウンロード、ライブラリーの自動同期、パンドラ内のキューでの混合再生には対応していません。
 
 ベータ版の「環境設定」→「外観」→「画面デザイン」で、ダウンロードとライブラリーを一緒に着せ替えられます。初期設定は「標準」です。[4種類の比較画像](docs/beta/glass-compare.jpg) · [タップ時の動き（GIF）](docs/beta/glass-motion.gif)
 

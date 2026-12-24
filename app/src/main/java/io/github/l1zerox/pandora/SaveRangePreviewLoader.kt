@@ -27,6 +27,7 @@ internal interface RangePreviewLoader {
 internal class NetworkRangePreviewLoader(context: Context): RangePreviewLoader {
     private val app=context.applicationContext
     override suspend fun storyboard(video: Video): SaveRangeStoryboard? = metadataLock.withLock {
+        if(isSpotifySource(video.url,video.site)) return@withLock null
         val key=mediaIdentity(video.url)
         cached(key)?.let { return@withLock it }
         val id="range-preview-${UUID.randomUUID()}"
@@ -35,6 +36,7 @@ internal class NetworkRangePreviewLoader(context: Context): RangePreviewLoader {
                 YoutubeDL.init(app)
                 BundledExtractor.install(app) { if(Thread.currentThread().isInterrupted) throw InterruptedException() }
                 val request=YoutubeDLRequest(video.url).apply {
+                    addOption("--match-filter",downloadSourceFilter)
                     addOption("--dump-single-json"); addOption("--skip-download"); addOption("--no-playlist")
                     addOption("--ignore-no-formats-error"); addOption("--no-warnings"); addOption("--no-progress")
                     // Only the image formats are needed. Leave actual download requests unchanged.

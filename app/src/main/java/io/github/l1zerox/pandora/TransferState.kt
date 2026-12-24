@@ -92,8 +92,12 @@ internal fun transferProgress(line: String): TransferProgress? {
     return null
 }
 
-internal fun sharedUrls(text: String): List<String> = Regex("https?://[^\\s<>\"\\u3000]+",RegexOption.IGNORE_CASE)
+private val linkPattern = Regex("(?:https?://|spotify:)[^\\s<>\"\\u3000]+",RegexOption.IGNORE_CASE)
+
+internal fun linksIn(text: String): Sequence<String> = linkPattern
     .findAll(text).map { it.value.trimEnd(')',']','}', '）','」','』','。','、') }
+
+internal fun sharedUrls(text: String): List<String> = linksIn(text)
     .filter { runCatching { validUrls(it); true }.getOrDefault(false) }.distinctBy(::mediaIdentity).take(500).toList()
 
 internal fun mediaIdentity(url: String): String {
