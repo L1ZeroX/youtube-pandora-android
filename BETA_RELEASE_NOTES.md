@@ -1,3 +1,24 @@
+# Youtube Pandora! Android v0.5.10-beta.5
+
+[ベータ版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.5/YoutubePandora-Android-v0.5.10-beta.5.apk) · [4種類を比較](https://raw.githubusercontent.com/L1ZeroX/youtube-pandora-android/v0.5.10-beta.5/docs/beta/glass-compare.jpg) · [動きを見る（GIF）](https://raw.githubusercontent.com/L1ZeroX/youtube-pandora-android/v0.5.10-beta.5/docs/beta/glass-motion.gif)
+
+## ダウンロードとライブラリーの画面デザイン
+
+「環境設定」→「外観」→「画面デザイン」から、2つの画面をまとめて変更できます。初期設定は「標準」です。いつでも同じメニューから元の表示に戻せます。
+
+- [フロスト](https://raw.githubusercontent.com/L1ZeroX/youtube-pandora-android/v0.5.10-beta.5/docs/beta/glass-frost.png) は青いすりガラスを使い、ジャケットと曲名を見やすく並べます。
+- [プリズム](https://raw.githubusercontent.com/L1ZeroX/youtube-pandora-android/v0.5.10-beta.5/docs/beta/glass-prism.png) は虹色の反射と2列のアルバム表示で、ジャケットを大きく見せます。
+- [スモーク](https://raw.githubusercontent.com/L1ZeroX/youtube-pandora-android/v0.5.10-beta.5/docs/beta/glass-smoke.png) は琥珀色のパネルで余白を詰め、一度に多くのアルバムを表示します。
+- [パール](https://raw.githubusercontent.com/L1ZeroX/youtube-pandora-android/v0.5.10-beta.5/docs/beta/glass-pearl.png) は青緑のボタンと丸いジャケットが特徴です。比較画像ではライトモードを使用しています。
+
+お使いの壁紙とライト・ダークの設定は維持されます。壁紙がないときは、デザインごとの背景が表示されます。タップ時に走る光やタブの動きは「UIアニメーション」でオフにできます。
+
+ガラス表示で曲を標準レイアウトにすると、曲名の下に再生・追加・メニューが並びます。画面の幅が狭くても、曲名をより長く表示できます。
+
+v0.5.10-beta.4と正式版v0.5.9からの差分更新に対応しています。同じアプリに上書きされるため、更新後はv0.5.9に上書きで戻せません。[検証状況](VALIDATION.md)
+
+---
+
 # Youtube Pandora! Android v0.5.10-beta.4
 
 [ベータ版APKをダウンロード](https://github.com/L1ZeroX/youtube-pandora-android/releases/download/v0.5.10-beta.4/YoutubePandora-Android-v0.5.10-beta.4.apk) · [再生画面を見る（GIF）](https://raw.githubusercontent.com/L1ZeroX/youtube-pandora-android/v0.5.10-beta.4/docs/beta/artwork-glow.gif)

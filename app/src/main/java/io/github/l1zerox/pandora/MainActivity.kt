@@ -139,6 +139,7 @@ fun PandoraScreen(artworkRequested: Boolean = false, onArtworkClosed: ()->Unit =
         background=appBackgroundColor(true),surface=appSurfaceColor(true)) else lightColorScheme(primary=animatedAccent,onPrimary=Color.White,
         background=appBackgroundColor(false),surface=appSurfaceColor(false))
     PandoraUiTheme(colors,p.uiMotion) {
+        GlassPage(p,bitmap,library=false) {
         DownloadScreen(s,bitmap,text,logSnapshot.errors,
             onText={text=it},onPaste=::pasteLinks,onFetch={start("FETCH")},
             onBubble={
@@ -152,6 +153,7 @@ fun PandoraScreen(artworkRequested: Boolean = false, onArtworkClosed: ()->Unit =
             onRange={rangeDialog=true},onFolder={saveFoldersDialog=true},onPreview={preview=it},
             onLogs={logs=true},onDownload={start("DOWNLOAD",it)},
             onControl={context.startService(Intent(context,DownloadService::class.java).setAction(it))})
+        }
         if(artworkRequested) AlertDialog(onDismissRequest=onArtworkClosed,title={Text("MP3のアルバムアート")},text={
             Column(Modifier.verticalScroll(rememberScrollState())) { ArtworkSettings(p,s.busy) }
         },confirmButton={TextButton(onClick=onArtworkClosed) { Text("完了") }})

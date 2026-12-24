@@ -48,16 +48,21 @@ internal fun DownloadScreen(
     val transferring=queued && state.busy && state.operation=="DOWNLOAD"
     var showOptions by rememberSaveable(queued) { mutableStateOf(false) }
     val focus=LocalFocusManager.current
-    Box(Modifier.fillMaxSize().background(colors.background)) {
-        DownloadBackdrop(wallpaper,p)
+    val glass=LocalGlass.current
+    val compact=glass?.style==GlassStyle.SMOKE
+    Box(Modifier.fillMaxSize().background(if(glass!=null) Color.Transparent else colors.background)) {
+        if(glass==null) DownloadBackdrop(wallpaper,p)
         Scaffold(containerColor=Color.Transparent,contentColor=colors.onBackground,
             bottomBar={
                 TransferBar(state,selected,errors,onLogs,onDownload,onControl)
             }) { padding ->
             LazyColumn(Modifier.padding(padding).fillMaxSize().imePadding(),
-                contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp),
+                contentPadding=PaddingValues(if(compact) 12.dp else 16.dp),verticalArrangement=Arrangement.spacedBy(if(compact) 10.dp else 14.dp),
                 horizontalAlignment=Alignment.CenterHorizontally) {
-                item("header") { DownloadHeader(onBubble,onSettings,onLibrary) }
+                item("header") {
+                    if(glass==null) DownloadHeader(onBubble,onSettings,onLibrary)
+                    else Box(Modifier.widthIn(max=620.dp)) { GlassDownloadHeader(glass.style,onBubble,onSettings,onLibrary) }
+                }
                 if(!transferring) item("links") {
                     LinkPanel(text,p,!state.busy,wallpaper != null,onText,onPaste) {
                         focus.clearFocus()
@@ -186,8 +191,12 @@ internal fun LinkPanel(text: String, p: Preferences, enabled: Boolean, image: Bo
                 Mark(DownloadIcon.Next,18)
             }
         }
-        Text(if(p.playlists) "プレイリストは全件追加します" else "「リンクを追加」でコピーしたURLを貼り付け",
-            color=colors.onSurfaceVariant,fontSize=12.sp,lineHeight=17.sp)
+        val hint=when {
+            p.playlists -> "プレイリストは全件追加します"
+            LocalGlass.current!=null -> "「リンクを追加」でURLを貼り付け"
+            else -> "「リンクを追加」でコピーしたURLを貼り付け"
+        }
+        Text(hint,color=colors.onSurfaceVariant,fontSize=12.sp,lineHeight=17.sp)
     }
 }
 
@@ -206,11 +215,14 @@ private fun PasteMark(confirmed: Boolean) {
 @Composable
 internal fun Panel(image: Boolean, glass: Float, animateSize: Boolean=false, content: @Composable ColumnScope.()->Unit) {
     val colors=MaterialTheme.colorScheme
-    Surface(modifier=Modifier.widthIn(max=620.dp).fillMaxWidth(),shape=RoundedCornerShape(22.dp),
-        border=BorderStroke(1.dp,colors.onSurface.copy(alpha=if(image) .16f else .08f)),
-        color=colors.surface.copy(alpha=if(image) 1-glass else 1f),contentColor=colors.onSurface) {
+    val skin=LocalGlass.current?.style
+    val compact=skin==GlassStyle.SMOKE
+    Surface(modifier=Modifier.widthIn(max=620.dp).fillMaxWidth().glassPane(),shape=RoundedCornerShape((skin?.radius ?: 22).dp),
+        border=if(skin!=null) null else BorderStroke(1.dp,colors.onSurface.copy(alpha=if(image) .16f else .08f)),
+        color=if(skin!=null) Color.Transparent else colors.surface.copy(alpha=if(image) 1-glass else 1f),contentColor=colors.onSurface) {
         val size=if(animateSize && LocalUiMotion.current) Modifier.animateContentSize(tween(220)) else Modifier
-        Column(Modifier.padding(15.dp).then(size),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
+        Column(Modifier.padding(if(compact) 12.dp else 15.dp).then(size),
+            verticalArrangement=Arrangement.spacedBy(if(compact) 6.dp else 10.dp),content=content)
     }
 }
 

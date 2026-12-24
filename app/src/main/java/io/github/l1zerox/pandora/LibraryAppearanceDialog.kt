@@ -91,9 +91,10 @@ private fun LibraryAppearanceSample(wallpaper: Bitmap?, artwork: Map<String,Bitm
         LibraryEntry("preview-music","音楽タイトルのサンプル","audio/mpeg",242_000),
         LibraryEntry("preview-short","ショートのサンプル","video/mp4",30_000,width=1080,height=1920)) }
     var bounds by remember { mutableStateOf(Rect.Zero) }
-    val frosted by produceState<Bitmap?>(wallpaper,wallpaper,p.libraryBlur) {
+    val glass=GlassStyle.selected(p.glassStyle)!=GlassStyle.STANDARD
+    val frosted by produceState<Bitmap?>(wallpaper,wallpaper,p.libraryBlur,glass) {
         val strength=p.libraryBlur.coerceIn(0,20)
-        value=if(wallpaper == null || strength == 0) wallpaper
+        value=if(glass || wallpaper == null || strength == 0) wallpaper
             else withContext(Dispatchers.Default) { blurThumbnail(wallpaper,maxEdge=80,passes=strength) }
     }
     val backdrop=remember(frosted,bounds,p.opacity,p.dark,p.libraryGlass) {
@@ -108,11 +109,13 @@ private fun LibraryAppearanceSample(wallpaper: Bitmap?, artwork: Map<String,Bitm
             contentDescription="ライブラリーの表示サンプル。パネル透過率 ${(libraryPanelTransparency(p.libraryGlass)*100).roundToInt()}%、ぼかし ${p.libraryBlur.coerceIn(0,20)}"
             stateDescription=layout.label
         }) {
-            WallpaperLayer(wallpaper,p,Modifier.fillMaxSize())
+            GlassPage(p,wallpaper,library=true) {
+            if(!glass) WallpaperLayer(wallpaper,p,Modifier.fillMaxSize())
             Column(Modifier.fillMaxSize().padding(12.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 val headerTint=readableGlassTint(appSurfaceColor(p.dark)).let { it.copy(alpha=maxOf(it.alpha,1-p.glass)) }
-                Surface(shape=RoundedCornerShape(16.dp),color=if(wallpaper != null) headerTint else previewColors.surface,
-                    contentColor=if(wallpaper != null) Color.White else previewColors.onSurface) {
+                Surface(modifier=Modifier.glassPane(16,interactive=false),shape=RoundedCornerShape(16.dp),
+                    color=when { glass -> Color.Transparent; wallpaper!=null -> headerTint; else -> previewColors.surface },
+                    contentColor=if(!glass && wallpaper!=null) Color.White else previewColors.onSurface) {
                     Text("ライブラリー",Modifier.fillMaxWidth().padding(12.dp),fontSize=20.sp,fontWeight=FontWeight.Bold,
                         textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                 }
@@ -130,11 +133,12 @@ private fun LibraryAppearanceSample(wallpaper: Bitmap?, artwork: Map<String,Bitm
                         row.forEach { entry ->
                             val image=artwork[entry.uri]
                             val source=remember(image) { image?.let { libraryThumbnailColor(it) } }
-                            val palette=remember(source,p.dark) { libraryPalette(source,p.dark) }
+                            val palette=libraryCardPalette(source,p.dark)
                             Surface(shape=RoundedCornerShape(16.dp),color=Color.Transparent,contentColor=palette.content,
                                 border=if(layout == LibraryLayout.DETAILS) null else BorderStroke(1.dp,palette.content.copy(alpha=.25f)),
                                 modifier=Modifier.weight(1f).libraryCardGlass(palette,backdrop)) {
                                 LibraryCardBody(entry,image,palette,layout,
+                                    addSong=if(glass && !entry.video) ({Box(Modifier.size(48.dp),contentAlignment=Alignment.Center) { Text("⊕",fontSize=26.sp) }}) else null,
                                     play={Box(Modifier.size(48.dp),contentAlignment=Alignment.Center) { LibraryPlayGlyph(false,palette.content,layout == LibraryLayout.DETAILS) }},
                                     menu={Box(Modifier.size(48.dp),contentAlignment=Alignment.Center) { Text("⋮",fontSize=22.sp) }})
                             }
@@ -142,6 +146,7 @@ private fun LibraryAppearanceSample(wallpaper: Bitmap?, artwork: Map<String,Bitm
                         repeat(layout.columns-row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
+            }
             }
         }
     }

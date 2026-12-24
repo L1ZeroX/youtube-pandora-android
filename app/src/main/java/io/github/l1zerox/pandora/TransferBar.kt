@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -22,8 +23,11 @@ internal fun TransferBar(state: ScreenState,selected: Int,errors: Int,onLogs: ()
     val buttons=PaddingValues(horizontal=10.dp,vertical=12.dp)
     val shape=RoundedCornerShape(15.dp)
     val idle=state.message == DEFAULT_DOWNLOAD_MESSAGE
-    Surface(color=colors.surface,contentColor=colors.onSurface,shape=RoundedCornerShape(topStart=23.dp,topEnd=23.dp),
-        border=BorderStroke(1.dp,colors.onSurface.copy(alpha=.08f))) {
+    val skin=LocalGlass.current?.style
+    val panel=if(skin!=null) Modifier.padding(horizontal=12.dp,vertical=6.dp).glassPane() else Modifier
+    Surface(modifier=panel,color=if(skin!=null) Color.Transparent else colors.surface,contentColor=colors.onSurface,
+        shape=if(skin!=null) RoundedCornerShape(skin.radius.dp) else RoundedCornerShape(topStart=23.dp,topEnd=23.dp),
+        border=if(skin!=null) null else BorderStroke(1.dp,colors.onSurface.copy(alpha=.08f))) {
         Box(Modifier.fillMaxWidth().navigationBarsPadding(),contentAlignment=Alignment.Center) {
             Column(Modifier.widthIn(max=652.dp).padding(horizontal=16.dp).padding(bottom=if(state.busy || state.videos.isNotEmpty()) 12.dp else 0.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {

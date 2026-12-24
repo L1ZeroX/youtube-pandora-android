@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.l1zerox.pandora"
         minSdk = 29
         targetSdk = 36
-        versionCode = if(betaBuild) 97 else 93
-        versionName = if(betaBuild) "0.5.10-beta.4" else "0.5.9"
+        versionCode = if(betaBuild) 98 else 93
+        versionName = if(betaBuild) "0.5.10-beta.5" else "0.5.9"
         buildConfigField("boolean", "BETA", betaBuild.toString())
         manifestPlaceholders["appLabel"] = "Youtube Pandora!"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }

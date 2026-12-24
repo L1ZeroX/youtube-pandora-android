@@ -29,6 +29,11 @@ internal fun LibraryAlbumTile(album: MusicAlbum, dark: Boolean, backdrop: Librar
     val cover=album.tracks.firstOrNull()
     val bitmap by rememberLibraryArtwork(cover,album.id)
     val palette=remember(bitmap,dark) { libraryPalette(bitmap?.let(::libraryThumbnailColor),dark) }
+    val skin=LocalGlass.current?.style
+    if(skin!=null) {
+        GlassAlbum(skin,album,bitmap,palette,backdrop,details,onPlay,onOpen)
+        return
+    }
     Surface(onClick=onOpen,color=Color.Transparent,contentColor=palette.content,shape=RoundedCornerShape(16.dp),
         modifier=Modifier.fillMaxWidth().libraryCardGlass(palette,backdrop)) {
         Row(Modifier.padding(if(details) 8.dp else 12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {

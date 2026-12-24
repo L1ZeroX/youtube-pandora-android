@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.sp
 
 /** Small, matching line icons without packaging a full icon library. */
 internal enum class DownloadIcon(path: String) {
+    Back("M20 12H4m7-7-7 7 7 7"),
+    Refresh("M20 10a8 8 0 1 0 0 5M20 4v6h-6"),
     Bubble("M21 11a9 9 0 1 0-16 5.7L4 21l4.5-1.7A9 9 0 0 0 21 11Z M9 11h.1 M12 11h.1 M15 11h.1"),
     Settings("M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11 M12 6a2 2 0 1 1-4 0a2 2 0 1 1 4 0 M18 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0 M10 18a2 2 0 1 1-4 0a2 2 0 1 1 4 0"),
     Library("M3 5v14 M8 5v14 M12 6l5-1 4 13-5 1z"),

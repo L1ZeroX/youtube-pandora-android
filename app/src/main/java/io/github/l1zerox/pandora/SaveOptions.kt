@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.sp
 internal fun SaveSummary(p: Preferences, busy: Boolean, onOpen: ()->Unit) {
     val colors=MaterialTheme.colorScheme
     val video=p.format=="MP4"
-    Surface(modifier=Modifier.widthIn(max=620.dp).fillMaxWidth(),shape=RoundedCornerShape(18.dp),
-        color=colors.surface.copy(alpha=.92f),contentColor=colors.onSurface,
+    Surface(modifier=Modifier.widthIn(max=620.dp).fillMaxWidth().glassPane(18),shape=RoundedCornerShape(18.dp),
+        color=if(LocalGlass.current!=null) androidx.compose.ui.graphics.Color.Transparent else colors.surface.copy(alpha=.92f),contentColor=colors.onSurface,
         border=BorderStroke(1.dp,colors.onSurface.copy(alpha=.09f))) {
         Row(Modifier.clickable(enabled=!busy,onClick=onOpen).padding(14.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(10.dp)) {

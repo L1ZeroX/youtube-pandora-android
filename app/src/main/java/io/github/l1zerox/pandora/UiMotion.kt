@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
@@ -47,7 +48,9 @@ internal fun Modifier.disclosureArrow(expanded: Boolean): Modifier {
 internal fun selectionPosition(selected: Int, count: Int): State<Float> {
     val target=selected.toFloat()
     return if(LocalUiMotion.current && selected in 0 until count) {
-        animateFloatAsState(target,tween(240,easing=FastOutSlowInEasing),label="selection")
+        val timing=if(LocalGlass.current==null) tween<Float>(240,easing=FastOutSlowInEasing)
+            else spring(dampingRatio=1f,stiffness=490f)
+        animateFloatAsState(target,timing,label="selection")
     } else rememberUpdatedState(target)
 }
 

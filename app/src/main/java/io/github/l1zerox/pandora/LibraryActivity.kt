@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -65,7 +66,10 @@ class LibraryActivity : ComponentActivity() {
                 }
             }
             PandoraUiTheme(if(state.preferences.dark) darkColorScheme() else lightColorScheme(),state.preferences.uiMotion) {
-                LibraryScreen(state.preferences) { finish() }
+                val wallpaper by rememberWallpaper(state.preferences.wallpaper)
+                GlassPage(state.preferences,wallpaper,library=true) {
+                    LibraryScreen(state.preferences,wallpaper=wallpaper) { finish() }
+                }
             }
         }
     }
@@ -76,16 +80,17 @@ class LibraryActivity : ComponentActivity() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
+internal fun LibraryScreen(preferences: Preferences, wallpaper:Bitmap?=null,
+    transport:LibraryPlayback=rememberLibraryPlayback(), onBack: ()->Unit) {
     val dark=preferences.dark
+    val skin=LocalGlass.current?.style
     val layout=LibraryLayout.fromId(preferences.libraryLayout)
     val gridState=rememberLazyGridState()
-    val wallpaper by rememberWallpaper(preferences.wallpaper)
     val wallpaperAccent=remember(wallpaper,dark) { readableBadgeColor(wallpaper?.let { accentColor(it,dark) } ?: Color(0xFF4388FF)) }
-    val headerAccent by animateColorAsState(wallpaperAccent,label="library-header-accent")
+    val headerAccent by animateColorAsState(if(skin!=null) MaterialTheme.colorScheme.primary else wallpaperAccent,label="library-header-accent")
     var wallpaperBounds by remember { mutableStateOf(Rect.Zero) }
     val frostedWallpaper by produceState<Bitmap?>(null,wallpaper,preferences.libraryBlur) {
-        val image=wallpaper
+        val image=wallpaper.takeIf { skin==null }
         val strength=preferences.libraryBlur.coerceIn(0,20)
         value=if(image == null || strength == 0) image
             else withContext(Dispatchers.Default) { blurThumbnail(image,maxEdge=80,passes=strength) }
@@ -126,7 +131,6 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     var appearance by rememberSaveable { mutableStateOf(false) }
     var deletion by rememberSaveable(stateSaver=LibraryEntrySaver) { mutableStateOf<LibraryEntry?>(null) }
     val playback by PlaybackRuntime.state.collectAsStateWithLifecycle()
-    val transport=rememberLibraryPlayback()
     val collections by LibraryExtras.state.collectAsStateWithLifecycle()
     val batch by LibraryBatchDeletion.state.collectAsStateWithLifecycle()
     var folderDialog by rememberSaveable { mutableStateOf(false) }
@@ -137,6 +141,7 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     val folderRoot=collection == LIBRARY_FOLDER_ROOT
     val albumBrowsing=isAlbumCollection(collection)
     val albumRoot=collection == MUSIC_ALBUM_ROOT
+    val gallery=albumRoot && skin==GlassStyle.PRISM
     var sortName by rememberSaveable { mutableStateOf(LibrarySort.NEWEST.name) }
     var indexLabel by remember { mutableStateOf<String?>(null) }
     val sort=LibrarySort.valueOf(sortName)
@@ -272,30 +277,55 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
     val playingEntry=entries.firstOrNull { it.uri == playback.uri }
     val playingArtwork by rememberLibraryArtwork(playingEntry)
     val playingColor=remember(playingArtwork) { playingArtwork?.let { libraryThumbnailColor(it) } }
-    val colors=remember(playingColor,dark) { libraryColorScheme(playingColor,dark,appBackgroundColor(dark)) }
+    // Outlined actions and dialog text use primary as ink, while the tabs use it as a fill.
+    val colors=when {
+        skin==null -> remember(playingColor,dark) { libraryColorScheme(playingColor,dark,appBackgroundColor(dark)) }
+        dark -> MaterialTheme.colorScheme.copy(primary=lerp(skin.accent,Color.White,.78f),
+            onPrimary=MaterialTheme.colorScheme.surface)
+        else -> MaterialTheme.colorScheme
+    }
     MaterialTheme(colorScheme=colors) {
     Box(Modifier.fillMaxSize().onGloballyPositioned {
         val position=it.positionInWindow()
         wallpaperBounds=Rect(position.x,position.y,position.x+it.size.width,position.y+it.size.height)
     }) {
-    WallpaperLayer(wallpaper,preferences,Modifier.fillMaxSize())
+    if(skin==null) WallpaperLayer(wallpaper,preferences,Modifier.fillMaxSize())
     Scaffold(containerColor=Color.Transparent) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal=16.dp)) {
-            val hasWallpaper=wallpaper != null
+        Column(Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal=if(skin==null) 16.dp else 12.dp)) {
+            val hasWallpaper=wallpaper != null && skin==null
             val headerTint=readableGlassTint(appSurfaceColor(dark)).let { it.copy(alpha=maxOf(it.alpha,1-preferences.glass)) }
-            Surface(shape=RoundedCornerShape(20.dp),color=if(hasWallpaper) headerTint else colors.surface,
+            Surface(modifier=Modifier.glassPane(),shape=RoundedCornerShape((skin?.radius ?: 20).dp),
+                color=if(skin!=null) Color.Transparent else if(hasWallpaper) headerTint else colors.surface,
                 contentColor=if(hasWallpaper) Color.White else colors.onSurface) {
             MaterialTheme(colorScheme=if(hasWallpaper) colors.copy(primary=Color.White,onSurface=Color.White,
                 onSurfaceVariant=Color.White,outline=Color.White.copy(alpha=.7f)) else colors) {
-            Column(Modifier.padding(12.dp)) {
-            LibraryHeader(headerAccent,loading,::navigateBack,onRefresh={error=""; refresh++})
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                LibrarySection.entries.forEach { tab -> FilterChip(selected=section == tab,modifier=Modifier.weight(1f),
-                    onClick={sectionName=tab.name; filter="すべて"; search=""; searchExpanded=false; dubbedOnly=false
-                        navigateCollection(if(tab == LibrarySection.MUSIC) MUSIC_ALBUM_ROOT else "")
-                    },label={Text(tab.label)}) }
+            Column(Modifier.padding(if(skin==null) 12.dp else 9.dp)) {
+            val changeSection:(LibrarySection)->Unit={ tab ->
+                sectionName=tab.name; filter="すべて"; search=""; searchExpanded=false; dubbedOnly=false
+                navigateCollection(if(tab == LibrarySection.MUSIC) MUSIC_ALBUM_ROOT else "")
             }
-            if(section == LibrarySection.MUSIC) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
+            if(skin!=null) {
+                GlassLibraryTitle(loading,::navigateBack,onRefresh={error=""; refresh++})
+                Spacer(Modifier.height(6.dp))
+                GlassTabs(LibrarySection.entries.map { it.label },section.ordinal,listOf(DownloadIcon.Music,DownloadIcon.Video)) {
+                    changeSection(LibrarySection.entries[it])
+                }
+                if(section==LibrarySection.MUSIC) GlassTabs(listOf("曲","アルバム","プレイリスト"),
+                    when { albumBrowsing -> 1; currentPlaylist!=null -> 2; else -> 0 }) {
+                    when(it) {
+                        0 -> navigateCollection("")
+                        1 -> { navigateCollection(MUSIC_ALBUM_ROOT); controlsExpanded=false }
+                        else -> browsePlaylists=true
+                    }
+                }
+            } else {
+                LibraryHeader(headerAccent,loading,::navigateBack,onRefresh={error=""; refresh++})
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    LibrarySection.entries.forEach { tab -> FilterChip(selected=section == tab,modifier=Modifier.weight(1f),
+                        onClick={changeSection(tab)},label={Text(tab.label)}) }
+                }
+            }
+            if(skin==null && section == LibrarySection.MUSIC) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
                 FilterChip(selected=!albumBrowsing && currentPlaylist == null,onClick={navigateCollection("")},label={Text("曲")})
                 FilterChip(selected=albumBrowsing,onClick={navigateCollection(MUSIC_ALBUM_ROOT); controlsExpanded=false},label={Text("アルバム")})
                 FilterChip(selected=currentPlaylist != null,onClick={browsePlaylists=true},label={Text("プレイリスト")})
@@ -387,10 +417,10 @@ internal fun LibraryScreen(preferences: Preferences, onBack: ()->Unit) {
             val controlsPull=rememberLibraryControlsPull(controlsExpanded,atTop={!gridState.canScrollBackward},onExpand={controlsExpanded=true},
                 onCollapse={controlsExpanded=false; focusManager.clearFocus(); keyboard?.hide()})
             Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyVerticalGrid(columns=GridCells.Fixed(layout.columns),state=gridState,modifier=Modifier.fillMaxSize().padding(end=24.dp).nestedScroll(controlsPull),
+            LazyVerticalGrid(columns=GridCells.Fixed(if(gallery) 2 else layout.columns),state=gridState,modifier=Modifier.fillMaxSize().padding(end=24.dp).nestedScroll(controlsPull),
                 horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(vertical=8.dp)) {
                 if(albumRoot) {
-                    items(shownAlbums,key={"album-row:${it.id}"},span={GridItemSpan(maxLineSpan)}) { album ->
+                    items(shownAlbums,key={"album-row:${it.id}"},span={GridItemSpan(if(gallery) 1 else maxLineSpan)}) { album ->
                         LibraryAlbumTile(album,dark,backdrop,layout,onPlay={
                             album.tracks.firstOrNull()?.let { launchPlayer(it.uri,playlist=album.id) }
                         },onOpen={navigateCollection(album.id)})
@@ -491,7 +521,7 @@ internal fun LibraryCard(entry: LibraryEntry, dark: Boolean, backdrop: LibraryBa
     val context=LocalContext.current
     val bitmap by rememberLibraryArtwork(entry)
     val source=remember(bitmap) { bitmap?.let { libraryThumbnailColor(it) } }
-    val palette=remember(source,dark) { libraryPalette(source,dark) }
+    val palette=libraryCardPalette(source,dark)
     var menu by remember { mutableStateOf(false) }
     Surface(shape=RoundedCornerShape(16.dp),color=Color.Transparent,contentColor=palette.content,
         border=if(layout == LibraryLayout.DETAILS && !selected) null else BorderStroke(if(selected) 3.dp else 1.dp,palette.content.copy(alpha=if(selected) 1f else .25f)),

@@ -24,9 +24,27 @@ internal fun LibraryCardBody(entry: LibraryEntry, artwork: Bitmap?, palette: Lib
     val details=layout == LibraryLayout.DETAILS
     val three=layout == LibraryLayout.GRID_THREE
     val padding=when { three -> 6.dp; compact || details -> 8.dp; layout == LibraryLayout.GRID_TWO -> 10.dp; else -> 12.dp }
+    val glass=LocalGlass.current!=null
     Column(Modifier.padding(padding)) {
-        if(layout == LibraryLayout.STANDARD || compact || details) {
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(compact) 8.dp else 12.dp)) {
+        if(glass && layout==LibraryLayout.STANDARD && addSong!=null) {
+            // A title should not have to share its line with three 48 dp tap targets.
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                LibraryCardArtwork(entry,artwork,palette,Modifier.size(72.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(entry.title,maxLines=2,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold,
+                        color=palette.content,fontSize=16.sp,lineHeight=21.sp)
+                    LibraryCardInfo(entry,palette,false)
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.SpaceBetween) {
+                        play()
+                        addSong()
+                        menu()
+                    }
+                }
+            }
+        } else if(layout == LibraryLayout.STANDARD || compact || details) {
+            val gap=when { glass && addSong!=null -> 4.dp; compact -> 8.dp; else -> 12.dp }
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(gap)) {
                 LibraryCardArtwork(entry,artwork,palette,Modifier.size(if(details) 56.dp else if(compact) 48.dp else 80.dp))
                 Column(Modifier.weight(1f)) {
                     Text(entry.title,maxLines=if(compact || details) 1 else 2,overflow=TextOverflow.Ellipsis,fontWeight=if(details) FontWeight.Normal else FontWeight.SemiBold,

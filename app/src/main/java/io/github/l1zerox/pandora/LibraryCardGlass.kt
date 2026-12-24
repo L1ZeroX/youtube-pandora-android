@@ -2,6 +2,7 @@ package io.github.l1zerox.pandora
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,7 +51,15 @@ internal fun libraryBackdropPlacement(image: IntSize, viewport: Rect, cardPositi
 }
 
 @Composable
+internal fun libraryCardPalette(source:Color?,dark:Boolean):LibraryPalette {
+    val thumbnail=remember(source,dark) { libraryPalette(source,dark) }
+    val ink=MaterialTheme.colorScheme.onSurface
+    return if(LocalGlass.current==null) thumbnail else thumbnail.copy(content=ink,detail=ink.copy(alpha=.90f))
+}
+
+@Composable
 internal fun Modifier.libraryCardGlass(palette: LibraryPalette, backdrop: LibraryBackdrop): Modifier {
+    if(LocalGlass.current!=null) return glassPane(16,palette.surface,backdrop.transparency)
     var position by remember { mutableStateOf(Offset.Zero) }
     val image=remember(backdrop.bitmap) { backdrop.bitmap?.asImageBitmap() }
     val tint=remember(palette,backdrop) { libraryGlassTint(palette,backdrop.contrastColors,backdrop.transparency) }

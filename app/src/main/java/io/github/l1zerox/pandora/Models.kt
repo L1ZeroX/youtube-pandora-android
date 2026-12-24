@@ -23,7 +23,7 @@ data class Preferences(val format: String = "MP4", val quality: String = "1080p�
     val libraryPlayerEffect: String = "wave", val saveRange: SaveRange = SaveRange(),
     val libraryNotificationBass: Boolean = true, val saveFolders: SaveFolders = SaveFolders(),
     val musicButtonEffect: String = "off", val concurrentFragments: Int = DEFAULT_FRAGMENTS,
-    val uiMotion: Boolean = true, val artworkGlow: Boolean = true)
+    val uiMotion: Boolean = true, val artworkGlow: Boolean = true, val glassStyle:String = "standard")
 internal const val DEFAULT_DOWNLOAD_MESSAGE="URLを貼り付けて情報を取得してください。"
 data class ScreenState(val videos: List<Video> = emptyList(), val busy: Boolean = false,
     val message: String = DEFAULT_DOWNLOAD_MESSAGE, val progress: Float? = null,
@@ -79,7 +79,8 @@ object Store {
             libraryPlayerScale(p.optDouble("libraryPlayerScale",DEFAULT_LIBRARY_PLAYER_SCALE.toDouble()).toFloat()),p.optBoolean("libraryPlayerWave",true),
             PlaybackEffect.fromId(p.optString("libraryPlayerEffect")).id,readSaveRange(p.optJSONObject("saveRange")),p.optBoolean("libraryNotificationBass",true),
             readSaveFolders(p.optJSONObject("saveFolders")),MusicButtonEffect.fromId(p.optString("musicButtonEffect")).id,
-            fragmentCount(p.optInt("concurrentFragments")),p.optBoolean("uiMotion",true),p.optBoolean("artworkGlow",true))
+            fragmentCount(p.optInt("concurrentFragments")),p.optBoolean("uiMotion",true),p.optBoolean("artworkGlow",true),
+            p.optString("glassStyle","standard"))
         val videos = runCatching {
             val array = JSONArray(data.getString("queue", "[]"))
             (0 until array.length()).map { index ->
@@ -143,6 +144,7 @@ object Store {
             .put("concurrentFragments",fragmentCount(p.concurrentFragments))
             .put("uiMotion",p.uiMotion)
             .put("artworkGlow",p.artworkGlow)
+            .put("glassStyle",p.glassStyle)
             .put("dark",p.dark).put("playlists",p.playlists).put("wallpaper",p.wallpaper)
             .put("opacity",p.opacity).put("glass",p.glass).put("blur",p.blur).put("bubble",p.bubble).put("bubbleClipboard",p.bubbleClipboard)
             .put("artworkMode",p.artworkMode).put("artworkImage",p.artworkImage)
